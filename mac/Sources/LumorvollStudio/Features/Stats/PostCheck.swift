@@ -36,20 +36,54 @@ enum PostCheck {
         return x == y || x.hasPrefix(y) || y.hasPrefix(x)
     }
 
-    /// `u` and `plan` as in stats.json; times are made effective here.
-    static func check(_ u: DashUpcoming, now: Date, posts: [APIPost]?, plan: [DashUpcoming]) -> PostCheckState {
-        guard let posts else { return .unknown }
+    /// Placeholder rows ("Platzhalter") are never checked.
+    static func isPlaceholder(_ u: DashUpcoming) -> Bool {
+        let s = ((u.title ?? "") + " " + (u.type ?? "")).lowercased()
+        return s.contains("platzhalter") || s.contains("placeholder")
+    }
+
+    /// Berlin days from `day` + `from` to `day` + `to`.
+    private static func dayWindow(_ day: String, _ from: Int, _ to: Int) -> Set<String> {
+        guard let d = ISODate.day(day) else { return [day] }
+        let cal = HomeLogic.calendar
+        return Set((from...to).compactMap { cal.date(byAdding: .day, value: $0, to: d).map(ISODate.dayString) })
+    }
+
+    /// `u` and `plan` as in stats.json; times are made effective here (port of Android 2.32).
+    static func check(_ u: DashUpcoming, now: Date, posts allPosts: [APIPost]?, plan: [DashUpcoming]) -> PostCheckState {
+        guard let allPosts else { return .unknown }
         let e = effective(u)
         guard let slot = HomeLogic.instant(e), slot <= now else { return .unknown }
         let pf = platform(u)
         guard polled.contains(pf) || dailyPush.contains(pf) else { return .unknown }
+        // 1. Placeholders are never checked.
+        if isPlaceholder(u) { return .unknown }
+        let posts = allPosts.filter { !$0.isHidden }
+        // 2. A platform with no posts on the server at all can't be checked.
+        let onPlatform = posts.filter { $0.platform == pf }
+        if onPlatform.isEmpty { return .unknown }
 
-        let sameDay = posts.filter { $0.platform == pf && PostMatch.berlinDay($0.publishedAt) == e.day && !$0.isHidden }
+        // 3. Same-day title match.  4. Enough posts that day for the slots planned up to this one.
+        let sameDay = onPlatform.filter { PostMatch.berlinDay($0.publishedAt) == e.day }
         if sameDay.contains(where: { titlesMatch($0.title, u.title) }) { return .confirmed }
         let upToThis = plan.map(effective).filter { p in
             platform(p) == pf && p.day == e.day && (p.time ?? "") <= (e.time ?? "")
         }.count
         if upToThis >= 1 && upToThis <= sameDay.count { return .confirmed }
+
+        // 5. Posted a day early or up to three days late under the same title.
+        let window = dayWindow(e.day, -1, 3)
+        let inWindow = posts.filter { PostMatch.berlinDay($0.publishedAt).map(window.contains) ?? false }
+        if inWindow.contains(where: { $0.platform == pf && titlesMatch($0.title, u.title) }) { return .confirmed }
+
+        // 6. Same content item: a post with this title on any platform in the window, and a post of this
+        //    platform in the window linked to the same content (Mastodon boosts carry another title).
+        let ids = Set(inWindow.filter { titlesMatch($0.title, u.title) }.compactMap(\.contentId))
+        if !ids.isEmpty, inWindow.contains(where: { $0.platform == pf && $0.contentId.map(ids.contains) == true }) {
+            return .confirmed
+        }
+
+        // 7. Not found: wait until the deadline, then it's missing.
 
         let deadline: Date
         if dailyPush.contains(pf) {
