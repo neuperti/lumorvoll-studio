@@ -109,7 +109,7 @@ struct IdeasDraft {
     var niche = ""
     var source = ""
     var sourceUrl = ""
-    /// Emoji for the card; sent only when creating.
+    /// Emoji for the card. The server keeps it once it accepts `icon` (asked for in its next update).
     var icon = ""
 
     init() {}
@@ -121,6 +121,7 @@ struct IdeasDraft {
         niche = i.niche ?? ""
         source = i.source ?? ""
         sourceUrl = i.sourceUrl ?? ""
+        icon = i.icon ?? ""
     }
 
     var parsedTags: [String] {
@@ -140,7 +141,8 @@ struct IdeasDraft {
             let t = v.trimmingCharacters(in: .whitespacesAndNewlines)
             if create { if !t.isEmpty { f[k] = t } } else { f[k] = t }
         }
-        if create, !icon.isEmpty { f["icon"] = icon }
+        let ic = icon.trimmingCharacters(in: .whitespaces)
+        if create { if !ic.isEmpty { f["icon"] = ic } } else { f["icon"] = ic }
         return f
     }
 }
@@ -401,16 +403,9 @@ final class IdeasStore {
             items.insert(tmp, at: 0)
         }
         do {
-            var saved: Idea
+            let saved: Idea
             if let id { saved = try await api.updateIdea(id: id, draft.fields(create: false)) }
-            else {
-                saved = try await api.createIdea(draft.fields(create: true))
-                // If the server didn't take the emoji on create, set it right after.
-                if !draft.icon.isEmpty, (saved.icon ?? "").isEmpty,
-                   let patched = try? await api.updateIdea(id: saved.id, ["icon": draft.icon]) {
-                    saved = patched
-                }
-            }
+            else { saved = try await api.createIdea(draft.fields(create: true)) }
             items.removeAll { $0.id == -1 || $0.id == saved.id }
             items.insert(saved, at: 0)
             saveCache()
