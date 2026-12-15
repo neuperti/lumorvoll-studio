@@ -19,7 +19,7 @@ enum IdeasSection: String, CaseIterable, Hashable, Identifiable {
 /// The board's columns, in pipeline order. Each maps to one server board value and one board action
 /// (the server sets the target state whatever the current one is).
 enum IdeaStage: String, CaseIterable, Hashable, Identifiable {
-    case inbox, backlog, pinned, archive
+    case inbox, pinned, backlog, archive
     var id: String { rawValue }
 
     var title: String {
@@ -109,6 +109,8 @@ struct IdeasDraft {
     var niche = ""
     var source = ""
     var sourceUrl = ""
+    /// Emoji for the card; sent only when creating.
+    var icon = ""
 
     init() {}
     init(_ i: Idea) {
@@ -138,6 +140,7 @@ struct IdeasDraft {
             let t = v.trimmingCharacters(in: .whitespacesAndNewlines)
             if create { if !t.isEmpty { f[k] = t } } else { f[k] = t }
         }
+        if create, !icon.isEmpty { f["icon"] = icon }
         return f
     }
 }
@@ -266,6 +269,17 @@ final class IdeasStore {
         }
     }
 
+    /// Quick capture: creates the idea (the server pins ideas made in the app), then moves it to the chosen column.
+    func quickAdd(title: String, notes: String, icon: String, stage: IdeaStage) async -> Bool {
+        var d = IdeasDraft()
+        d.title = title
+        d.body = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        d.icon = icon
+        guard await save(id: nil, draft: d) else { return false }
+        if stage != .pinned, let id = selection.first { move(ids: [id], to: stage) }
+        return true
+    }
+
     func boardCount(_ stage: IdeaStage) -> Int { items.filter { IdeaStage.of($0) == stage }.count }
 
     /// Moves ideas to a column (optimistic; rolled back with a message if the server refuses). Keeps the selection.
@@ -379,6 +393,7 @@ final class IdeasStore {
             tmp.status = draft.status
             tmp.tags = draft.parsedTags
             tmp.niche = draft.niche.isEmpty ? nil : draft.niche
+            tmp.icon = draft.icon.isEmpty ? nil : draft.icon
             tmp.createdAt = now
             tmp.updatedAt = now
             tmp.board = "pinned"
@@ -386,9 +401,16 @@ final class IdeasStore {
             items.insert(tmp, at: 0)
         }
         do {
-            let saved: Idea
+            var saved: Idea
             if let id { saved = try await api.updateIdea(id: id, draft.fields(create: false)) }
-            else { saved = try await api.createIdea(draft.fields(create: true)) }
+            else {
+                saved = try await api.createIdea(draft.fields(create: true))
+                // If the server didn't take the emoji on create, set it right after.
+                if !draft.icon.isEmpty, (saved.icon ?? "").isEmpty,
+                   let patched = try? await api.updateIdea(id: saved.id, ["icon": draft.icon]) {
+                    saved = patched
+                }
+            }
             items.removeAll { $0.id == -1 || $0.id == saved.id }
             items.insert(saved, at: 0)
             saveCache()

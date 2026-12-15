@@ -486,3 +486,127 @@ struct IdeasEditorSheet: View {
         }
     }
 }
+
+// MARK: - Quick capture
+
+/// The "Add idea" sheet: a title, an optional line of notes, an emoji and the column it goes into.
+/// Everything else is edited later from the details panel.
+struct IdeasQuickAddSheet: View {
+    let store: IdeasStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var notes = ""
+    @State private var icon = ""
+    @State private var stage: IdeaStage = .pinned
+    @State private var pickEmoji = false
+    @State private var busy = false
+    @FocusState private var titleFocused: Bool
+
+    private var canAdd: Bool { !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !busy }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .center, spacing: 14) {
+                Button { pickEmoji = true } label: {
+                    Text(icon.isEmpty ? "💡" : icon)
+                        .font(.system(size: 30))
+                        .frame(width: 54, height: 54)
+                        .opacity(icon.isEmpty ? 0.55 : 1)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .help("Pick an emoji for the card")
+                .accessibilityLabel(icon.isEmpty ? "Pick an emoji" : "Emoji \(icon), change")
+                .popover(isPresented: $pickEmoji, arrowEdge: .bottom) {
+                    IdeasEmojiPicker(selection: $icon) { pickEmoji = false }
+                }
+                TextField("What's the idea?", text: $title)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 22, weight: .semibold, design: .rounded))
+                    .focused($titleFocused)
+                    .onSubmit(add)
+            }
+            TextField("A line or two: hook, angle, why now", text: $notes, axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(.body)
+                .lineLimit(2...8)
+                .padding(12)
+                .background(.background.secondary.opacity(0.6), in: .rect(cornerRadius: 12))
+            HStack(spacing: 12) {
+                Text("Put it in").foregroundStyle(.secondary)
+                Picker("Put it in", selection: $stage) {
+                    ForEach([IdeaStage.inbox, .pinned, .backlog]) { s in
+                        Label(s.title, systemImage: s.symbol).tag(s)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                Spacer(minLength: 8)
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button(busy ? "Adding…" : "Add idea", action: add)
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canAdd)
+            }
+            .controlSize(.large)
+        }
+        .padding(24)
+        .frame(width: 560)
+        .onAppear { titleFocused = true }
+    }
+
+    private func add() {
+        guard canAdd else { return }
+        busy = true
+        Task {
+            let ok = await store.quickAdd(title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+                                          notes: notes, icon: icon, stage: stage)
+            busy = false
+            if ok { dismiss() }
+        }
+    }
+}
+
+/// A small grid of emojis that suit video ideas, plus a field for any other one.
+private struct IdeasEmojiPicker: View {
+    @Binding var selection: String
+    let onDone: () -> Void
+    @State private var custom = ""
+
+    private static let emojis = [
+        "💡", "🎤", "🎬", "📱", "🤖", "🧠", "🔬", "🧪", "📊", "📈", "🗳️", "⚖️",
+        "🏛️", "🇪🇺", "🌍", "🔥", "⚡", "☢️", "💰", "🪙", "🛡️", "🔒", "👀", "🕵️",
+        "📰", "📚", "✍️", "🎭", "😂", "🤔", "❤️", "🚀", "🏗️", "🚗", "🌱", "🐱",
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(34), spacing: 4), count: 9), spacing: 4) {
+                ForEach(Self.emojis, id: \.self) { e in
+                    Button { selection = e; onDone() } label: {
+                        Text(e).font(.system(size: 22)).frame(width: 34, height: 34)
+                            .background(selection == e ? Color.accentColor.opacity(0.25) : .clear, in: .rect(cornerRadius: 8))
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack {
+                TextField("Or type one", text: $custom)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 120)
+                    .onSubmit {
+                        if let first = custom.trimmingCharacters(in: .whitespaces).first { selection = String(first); onDone() }
+                    }
+                Spacer()
+                if !selection.isEmpty {
+                    Button("No emoji") { selection = ""; onDone() }.buttonStyle(.borderless)
+                }
+            }
+        }
+        .padding(12)
+    }
+}

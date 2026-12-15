@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Ideas as a board: one column per stage (Inbox → Backlog → Pinned → Archive). Drag cards between columns,
+/// Ideas as a board: one column per stage (Inbox → Pinned → Backlog → Archive). Drag cards between columns,
 /// use "Move to" in the context menu, ⌘← / ⌘→, or the stage buttons in the inspector.
 struct IdeasScreen: View {
     @Environment(AppModel.self) private var model
@@ -39,7 +39,11 @@ struct IdeasScreen: View {
             }
         }
         .sheet(item: $editing) { target in
-            IdeasEditorSheet(idea: target.idea, store: store)
+            if let idea = target.idea {
+                IdeasEditorSheet(idea: idea, store: store)
+            } else {
+                IdeasQuickAddSheet(store: store)
+            }
         }
         .confirmationDialog(deleteTitle, isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { store.delete(ids: store.selectedIdeas.map(\.id)) }
