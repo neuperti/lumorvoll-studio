@@ -14,13 +14,7 @@ struct RootView: View {
                     ForEach(Destination.stats) { row($0) }
                 }
                 Section("Inbox") {
-                    ForEach(Destination.inbox) { d in
-                        if d == .comments {
-                            row(d).badge(model.unanswered)
-                        } else {
-                            row(d)
-                        }
-                    }
+                    ForEach(Destination.inbox) { row($0) }
                 }
                 Section("Stage") {
                     ForEach(Destination.stage) { row($0) }
@@ -84,6 +78,9 @@ struct RootView: View {
                 BlueCountBadge(count: n)
             }
         }
+        // The badge must sit inside the tag: a .badge added after .tag hid the tag from the
+        // List, so clicking the Comments row did not select it.
+        .badge(d == .comments ? model.unanswered : 0)
         .tag(d)
     }
 
