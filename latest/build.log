@@ -3,26 +3,9 @@ Building for production...
 [0/4] Write sources
 [1/4] Write swift-version-7974D3F7F03D5E95.txt
 [3/5] Compiling LumorvollStudio LumorvollStudioApp.swift
-/Users/runner/work/lumorvoll-studio/lumorvoll-studio/mac/Sources/LumorvollStudio/Features/Gigs/GigsSupport.swift:183:35: warning: 'CLGeocoder' was deprecated in macOS 26.0: Use MapKit [#DeprecatedDeclaration]
-181 |         if let hit = cache[key] { return hit }
-182 |         do {
-183 |             let marks = try await CLGeocoder().geocodeAddressString(query)
-    |                                   `- warning: 'CLGeocoder' was deprecated in macOS 26.0: Use MapKit [#DeprecatedDeclaration]
-184 |             if let c = marks.first?.location?.coordinate {
-185 |                 cache[key] = .found(c)
-
-/Users/runner/work/lumorvoll-studio/lumorvoll-studio/mac/Sources/LumorvollStudio/Features/Gigs/GigsSupport.swift:183:48: warning: 'geocodeAddressString' was deprecated in macOS 26.0: Use MKGeocodingRequest [#DeprecatedDeclaration]
-181 |         if let hit = cache[key] { return hit }
-182 |         do {
-183 |             let marks = try await CLGeocoder().geocodeAddressString(query)
-    |                                                `- warning: 'geocodeAddressString' was deprecated in macOS 26.0: Use MKGeocodingRequest [#DeprecatedDeclaration]
-184 |             if let c = marks.first?.location?.coordinate {
-185 |                 cache[key] = .found(c)
-
-[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
 [3/5] Write Objects.LinkFileList
 [4/5] Linking LumorvollStudio
-Build complete! (87.36s)
+Build complete! (64.63s)
 ==> actool (Liquid Glass icon + assets)
 /* com.apple.actool.compilation-results */
 /Users/runner/work/lumorvoll-studio/lumorvoll-studio/mac/build/Lumorvoll Studio.app/Contents/Resources/AppIcon.icns
