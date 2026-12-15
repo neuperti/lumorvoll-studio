@@ -22,9 +22,12 @@ struct HomeTopItem: Identifiable {
 
 /// Today's slots of stats.json, split at "now".
 struct HomePlanItem: Identifiable {
+    /// With its effective time (Pixelfed and Mastodon 18:05 → 17:40).
     let upcoming: DashUpcoming
     let at: Date?
     let past: Bool
+    /// For a passed slot: whether the server has it.
+    var check: PostCheckState = .unknown
     var id: Int { upcoming.uid }
 }
 
@@ -52,13 +55,14 @@ enum HomeLogic {
     }
 
     /// Today's posts (Berlin date vs. `now`), in time order.
-    static func todayPlan(_ items: [DashUpcoming], now: Date) -> [HomePlanItem] {
+    static func todayPlan(_ items: [DashUpcoming], now: Date, posts: [APIPost]? = nil) -> [HomePlanItem] {
         let today = ISODate.dayString(now)
-        let sorted = items.filter { $0.day == today }.sorted { ($0.time ?? "") < ($1.time ?? "") }
+        let sorted = items.filter { $0.day == today }.map(PostCheck.effective).sorted { ($0.time ?? "") < ($1.time ?? "") }
         return sorted.map { u in
             let at = instant(u)
             let past = u.done || (at.map { $0 <= now } ?? false)
-            return HomePlanItem(upcoming: u, at: at, past: past)
+            let check = past ? PostCheck.check(u, now: now, posts: posts, plan: items) : .unknown
+            return HomePlanItem(upcoming: u, at: at, past: past, check: check)
         }
     }
 

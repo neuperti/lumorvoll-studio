@@ -89,10 +89,17 @@ final class PostsIndex {
     private(set) var posts: [APIPost] = []
     private(set) var content: [ContentItem] = []
     private(set) var loadedTick: Int?
+    /// When the posts were last loaded; nil = never.
+    private(set) var lastLoad: Date?
     @ObservationIgnored private var loading: Task<Void, Never>?
 
     func ensure(api: APIClient?, tick: Int) async {
-        guard let api, loadedTick != tick else { return }
+        guard loadedTick != tick else { return }
+        await reload(api: api, tick: tick)
+    }
+
+    func reload(api: APIClient?, tick: Int) async {
+        guard let api else { return }
         if let t = loading { await t.value; return }
         let t = Task { @MainActor in
             async let p = try? await api.posts(sort: "newest")
@@ -101,6 +108,7 @@ final class PostsIndex {
             if let pp {
                 posts = pp.items
                 loadedTick = tick
+                lastLoad = Date()
             }
             if let cc { content = cc.items.filter { $0.deletedAt == nil } }
         }

@@ -1,0 +1,73 @@
+import SwiftUI
+
+/// Whether a planned slot really went up (port of Android 2.31). A slot counts as posted only when a matching
+/// post is on the server; until its deadline it is "checking", after that it is missing.
+enum PostCheckState: Equatable {
+    /// Found on the server.
+    case confirmed
+    /// Not found yet, still within the deadline. The label says why ("checking", "after 06:12").
+    case pending(String)
+    /// Not found after the deadline: something went wrong uploading.
+    case missing
+    /// Can't tell: in the future, no server data, or a platform the server doesn't collect.
+    case unknown
+}
+
+enum PostCheck {
+    /// Platforms the server polls through the day.
+    static let polled: Set<String> = ["youtube", "instagram", "mastodon", "pixelfed", "dailymotion", "peertube"]
+    /// Platforms read once a day (06:12), so a post shows up the next morning.
+    static let dailyPush: Set<String> = ["linkedin", "loops"]
+
+    static func platform(_ u: DashUpcoming) -> String { PostMatch.platform(u.platform) }
+
+    /// Pixelfed and Mastodon slots planned at 18:05 really go up at 17:40.
+    static func effective(_ u: DashUpcoming) -> DashUpcoming {
+        var c = u
+        if ["pixelfed", "mastodon"].contains(platform(u)), u.time?.trimmingCharacters(in: .whitespaces) == "18:05" {
+            c.time = "17:40"
+        }
+        return c
+    }
+
+    private static func titlesMatch(_ a: String?, _ b: String?) -> Bool {
+        let x = PostMatch.normTitle(a), y = PostMatch.normTitle(b)
+        guard x.count >= 8, y.count >= 8 else { return false }
+        return x == y || x.hasPrefix(y) || y.hasPrefix(x)
+    }
+
+    /// `u` and `plan` as in stats.json; times are made effective here.
+    static func check(_ u: DashUpcoming, now: Date, posts: [APIPost]?, plan: [DashUpcoming]) -> PostCheckState {
+        guard let posts else { return .unknown }
+        let e = effective(u)
+        guard let slot = HomeLogic.instant(e), slot <= now else { return .unknown }
+        let pf = platform(u)
+        guard polled.contains(pf) || dailyPush.contains(pf) else { return .unknown }
+
+        let sameDay = posts.filter { $0.platform == pf && PostMatch.berlinDay($0.publishedAt) == e.day && !$0.isHidden }
+        if sameDay.contains(where: { titlesMatch($0.title, u.title) }) { return .confirmed }
+        let upToThis = plan.map(effective).filter { p in
+            platform(p) == pf && p.day == e.day && (p.time ?? "") <= (e.time ?? "")
+        }.count
+        if upToThis >= 1 && upToThis <= sameDay.count { return .confirmed }
+
+        let deadline: Date
+        if dailyPush.contains(pf) {
+            let cal = HomeLogic.calendar
+            let next = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: slot)) ?? slot
+            deadline = cal.date(bySettingHour: 8, minute: 0, second: 0, of: next) ?? slot
+        } else {
+            deadline = slot.addingTimeInterval(3600)
+        }
+        if now < deadline { return .pending(dailyPush.contains(pf) ? "after 06:12" : "checking") }
+        return .missing
+    }
+}
+
+extension PostsIndex {
+    /// Reloads the server posts at most every `maxAge` seconds (Upcoming and Home recheck every minute).
+    func refreshIfStale(api: APIClient?, tick: Int, maxAge: TimeInterval = 120) async {
+        if let at = lastLoad, Date().timeIntervalSince(at) < maxAge, loadedTick == tick { return }
+        await reload(api: api, tick: tick)
+    }
+}

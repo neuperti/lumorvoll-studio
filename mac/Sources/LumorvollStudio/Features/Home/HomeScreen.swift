@@ -12,6 +12,10 @@ struct HomeScreen: View {
         let data = dash.data
         TimelineView(.everyMinute) { ctx in
             HomeContent(now: ctx.date, store: store, dash: data)
+                // Today's posts are checked against the server's posts every minute.
+                .task(id: "\(Int(ctx.date.timeIntervalSince1970 / 60))|\(model.refreshTick)") {
+                    await PostsIndex.shared.refreshIfStale(api: model.api, tick: model.refreshTick)
+                }
         }
         .background { AmbientBackground() }
         .navigationTitle("Home")
@@ -31,7 +35,10 @@ private struct HomeContent: View {
     @Environment(AppModel.self) private var model
 
     private var today: String { ISODate.dayString(now) }
-    private var plan: [HomePlanItem] { dash.map { HomeLogic.todayPlan($0.upcoming, now: now) } ?? [] }
+    private var plan: [HomePlanItem] {
+        let index = PostsIndex.shared
+        return dash.map { HomeLogic.todayPlan($0.upcoming, now: now, posts: index.lastLoad == nil ? nil : index.posts) } ?? []
+    }
     private var gig: Gig? { HomeLogic.nextGig(store.gigs, today: today) }
     private var gigDays: Int? { gig.flatMap { FormatsText.daysUntil($0.date, today: today) } }
     private var gigSoon: Bool { (gigDays ?? 99) <= 7 }
@@ -109,6 +116,8 @@ private struct HomeCard<Content: View>: View {
     var tint: Color = Brand.teal
     var trailing: String? = nil
     var destination: Destination? = nil
+    /// Red card: something went wrong (e.g. a post didn't go up).
+    var alert = false
     @ViewBuilder var content: Content
     @Environment(AppModel.self) private var model
     @State private var hover = false
@@ -121,7 +130,14 @@ private struct HomeCard<Content: View>: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(.background.secondary, in: .rect(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.separator.opacity(hover ? 0.9 : 0.5), lineWidth: 0.5))
+        .overlay {
+            if alert {
+                RoundedRectangle(cornerRadius: 22).fill(Color.red.opacity(0.10)).allowsHitTesting(false)
+                RoundedRectangle(cornerRadius: 22).strokeBorder(Color.red.opacity(0.6), lineWidth: 1.5)
+            } else {
+                RoundedRectangle(cornerRadius: 22).strokeBorder(.separator.opacity(hover ? 0.9 : 0.5), lineWidth: 0.5)
+            }
+        }
         .shadow(color: .black.opacity(hover ? 0.10 : 0.03), radius: hover ? 12 : 4, y: 3)
         .onHover { hover = $0 }
         .animation(.smooth(duration: 0.2), value: hover)
@@ -142,7 +158,7 @@ private struct HomeCard<Content: View>: View {
                 if let trailing {
                     Text(trailing)
                         .font(.system(.callout, design: .rounded, weight: .semibold))
-                        .foregroundStyle(Brand.tealText)
+                        .foregroundStyle(alert ? Color.red : Brand.tealText)
                 }
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
             }
@@ -185,14 +201,17 @@ private struct PlanCard: View {
     let now: Date
 
     private var next: HomePlanItem? { items.first { !$0.past && !($0.upcoming.time ?? "").isEmpty } }
+    private var missing: Int { items.filter { $0.check == .missing }.count }
     private var trailing: String? {
+        if missing > 0 { return "\(missing) not found" }
         if let n = next, let at = n.at { return HomeLogic.untilText(at, now: now) }
         return items.contains { !$0.past } ? nil : "all posted"
     }
 
     var body: some View {
         let shown = Array(items.prefix(6))
-        HomeCard(title: "Today's posts", symbol: "clock", trailing: trailing, destination: .upcoming) {
+        HomeCard(title: "Today's posts", symbol: missing > 0 ? "exclamationmark.triangle.fill" : "clock",
+                 tint: missing > 0 ? .red : Brand.teal, trailing: trailing, destination: .upcoming, alert: missing > 0) {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(shown) { it in
                     HomeRowButton(destination: .upcoming) { row(it) }
@@ -202,18 +221,33 @@ private struct PlanCard: View {
         }
     }
 
+    private func dimmed(_ it: HomePlanItem) -> Bool {
+        it.past && (it.check == .confirmed || (it.check == .unknown && it.upcoming.done))
+    }
+
     private func row(_ it: HomePlanItem) -> some View {
         let u = it.upcoming
         return HStack(spacing: 10) {
             Text(u.time ?? "–")
                 .font(.system(.body, design: .rounded, weight: .semibold)).monospacedDigit()
                 .frame(width: 48, alignment: .leading)
-            PlatformGlyph(key: u.platform, size: 20).saturation(it.past ? 0 : 1)
+            PlatformGlyph(key: u.platform, size: 20).saturation(dimmed(it) ? 0 : 1)
             Text(u.firstLine).lineLimit(1)
             Spacer(minLength: 4)
-            if it.past { Image(systemName: "checkmark").foregroundStyle(.secondary).accessibilityLabel("Posted") }
+            if it.past {
+                switch it.check {
+                case .confirmed:
+                    Image(systemName: "checkmark").foregroundStyle(.secondary).accessibilityLabel("Posted")
+                case .pending:
+                    Image(systemName: "clock").foregroundStyle(.secondary).accessibilityLabel("Checking")
+                case .missing:
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red).accessibilityLabel("Not found")
+                case .unknown:
+                    if u.done { Image(systemName: "checkmark").foregroundStyle(.secondary).accessibilityLabel("Done") }
+                }
+            }
         }
-        .opacity(it.past ? 0.45 : 1)
+        .opacity(dimmed(it) ? 0.45 : 1)
     }
 }
 
