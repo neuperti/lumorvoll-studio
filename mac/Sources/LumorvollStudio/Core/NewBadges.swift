@@ -39,14 +39,17 @@ final class NewBadges {
         }.count
     }
 
-    var newFormats: Int {
+    var newFormats: Int { newFormatList.count }
+
+    /// Formats not looked at yet, newest first.
+    var newFormatList: [StudioFormat] {
         let today = GigsDates.today()
         return formats.filter { f in
             guard f.status == "new", !f.formatsMissing, !f.formatsHidden else { return false }
             if let seen = seenFormats { return !seen.contains(f.id) }
             guard let a = f.addedOn, a.count >= 10, let n = FormatsText.daysUntil(String(a.prefix(10)), today: today) else { return false }
             return n <= 0 && n >= -7
-        }.count
+        }.sorted { ($0.addedOn ?? "") > ($1.addedOn ?? "") }
     }
 
     // MARK: Loading
