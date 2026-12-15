@@ -1,10 +1,10 @@
 import SwiftUI
 
 struct PostsScreen: View {
-    @State private var filter = "all"
-    @State private var sort = DashPostSort.views
-    @State private var query = ""
-    @State private var selection = Set<String>()
+    @Remembered("posts.filter") private var filter = "all"
+    @Remembered("posts.sort") private var sort = DashPostSort.views
+    @Remembered("posts.query") private var query = ""
+    @Remembered("posts.selection") private var selection = Set<String>()
 
     var body: some View {
         DashScaffold(title: "Posts") { d in
@@ -59,6 +59,7 @@ private struct PostsContent: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .scrollEdgeEffectStyle(.soft, for: .top)
+            .rememberScroll("posts.\(filter)", ready: !posts.isEmpty)
             .overlay {
                 if posts.isEmpty {
                     ContentUnavailableView("No posts", systemImage: "list.bullet.rectangle",

@@ -7,8 +7,8 @@ private struct GigsEditTarget: Identifiable {
 
 struct GigsScreen: View {
     @Environment(AppModel.self) private var model
-    @State private var store = GigsStore()
-    @State private var selection: Int?
+    @State private var store = GigsStore.shared
+    @Remembered("gigs.selection") private var selection: Int? = nil
     @State private var editTarget: GigsEditTarget?
     @State private var confirmDelete = false
 
@@ -156,6 +156,7 @@ struct GigsScreen: View {
             }
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
+        .rememberScroll("gigs", ready: !store.grouped.isEmpty)
         .onDeleteCommand { if selection != nil { confirmDelete = true } }
     }
 

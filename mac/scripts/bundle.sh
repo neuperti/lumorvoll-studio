@@ -47,9 +47,16 @@ if [ ! -f "$APP/Contents/Resources/AppIcon.icns" ]; then
   iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 fi
 
-# Signing identity: $SIGN_IDENTITY if set, else the local self-signed "Lumorvoll Studio Local" if it is in the
-# keychain (a stable identity, so the app's keychain item keeps working across rebuilds), else ad hoc.
+# Signing identity, first found of:
+#   1. $SIGN_IDENTITY
+#   2. an "Apple Development: …" certificate (Xcode > Settings > Accounts, free Personal Team is enough). It has a
+#      Team ID, so the login keychain trusts every rebuild after one "Always Allow": no password prompts.
+#   3. the self-signed "Lumorvoll Studio Local" (no Team ID: macOS asks for the keychain password after each rebuild)
+#   4. ad hoc
 IDENTITY="${SIGN_IDENTITY:-}"
+if [ -z "$IDENTITY" ]; then
+  IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Apple Development: / { print $2; exit }')"
+fi
 if [ -z "$IDENTITY" ]; then
   IDENTITY="$(security find-identity -p codesigning 2>/dev/null | awk '/"Lumorvoll Studio Local"/ { print $2; exit }')"
 fi
@@ -57,7 +64,7 @@ if [ -n "$IDENTITY" ]; then
   echo "==> codesign (identity $IDENTITY)"
   codesign --force --deep --sign "$IDENTITY" "$APP"
 else
-  echo "==> codesign (ad-hoc: no \"Lumorvoll Studio Local\" identity found)"
+  echo "==> codesign (ad-hoc: no Apple Development or \"Lumorvoll Studio Local\" identity found)"
   codesign --force --deep --sign - "$APP"
 fi
 echo "Built: $APP"

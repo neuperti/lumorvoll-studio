@@ -7,12 +7,12 @@ struct ContentScreen: View {
     @Environment(AppModel.self) private var model
     /// Item to scroll to once it is in the list ("Show in Content").
     @State private var scrollTarget: Int?
-    @State private var store = ContentStore()
-    @State private var query = ""
-    @State private var sort: ContentSort = .newest
-    @State private var singlePlatform = false
-    @State private var kind: String?
-    @State private var selection = Set<Int>()
+    @State private var store = ContentStore.shared
+    @Remembered("content.query") private var query = ""
+    @Remembered("content.sort") private var sort: ContentSort = .newest
+    @Remembered("content.single") private var singlePlatform = false
+    @Remembered("content.kind") private var kind: String? = nil
+    @Remembered("content.selection") private var selection = Set<Int>()
     @State private var showHidden = false
 
     var body: some View {
@@ -117,6 +117,7 @@ struct ContentScreen: View {
         .listStyle(.inset)
         .scrollContentBackground(.hidden)
         .scrollEdgeEffectStyle(.soft, for: .top)
+        .rememberScroll("content.\(kind ?? "all")", ready: !visibleRows.isEmpty)
         .pagerPage()
         .contextMenu(forSelectionType: Int.self) { ids in
             if !ids.isEmpty {

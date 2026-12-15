@@ -15,15 +15,33 @@ open "build/Lumorvoll Studio.app"
 ```
 
 `scripts/bundle.sh` runs `swift build`, assembles the .app, compiles `Resources/Assets.xcassets` and the
-Liquid Glass icon `Resources/AppIcon.icon` (Icon Composer format) with `actool`, and signs it ad hoc.
+Liquid Glass icon `Resources/AppIcon.icon` (Icon Composer format) with `actool`, and signs it (see Signing).
 If `actool` cannot read the `.icon`, it falls back to a flat icon from `Resources/AppIcon-1024.png`.
 
 ### Signing
 
-`bundle.sh` signs with `$SIGN_IDENTITY` if set, else with the self-signed code-signing identity
-"Lumorvoll Studio Local" from the login keychain if it exists, else ad hoc. A fixed identity matters: the app
-keeps its app key in the keychain, and macOS ties that item to the app's signature. Ad hoc signing gives every
-build a new identity, so macOS asks again after each rebuild; with "Lumorvoll Studio Local" it asks once.
+`bundle.sh` signs with the first of:
+
+1. `$SIGN_IDENTITY`, if set;
+2. an **Apple Development** certificate (recommended);
+3. the self-signed "Lumorvoll Studio Local" identity;
+4. ad hoc.
+
+The app keeps its app key in the login keychain, and macOS ties that item to the app's signature. Only a
+certificate with a **Team ID** keeps that tie across rebuilds: an Apple Development certificate has one, so
+after one "Always Allow" the app never asks for the keychain password again. "Lumorvoll Studio Local" and ad hoc
+signing have no Team ID, so macOS asks for the password after **every** rebuild.
+
+To get an Apple Development certificate (once per Mac, a free Apple ID is enough):
+
+1. Xcode > Settings > Accounts > + > Apple ID, and sign in.
+2. Select the Personal Team > Manage Certificates… > + > Apple Development.
+3. Check: `security find-identity -v -p codesigning` lists `"Apple Development: …"`.
+
+The next `bundle.sh` picks it up by itself; `codesign -dv "build/Lumorvoll Studio.app"` then shows a
+`TeamIdentifier`. On the first launch of that build, enter the password once and click "Always Allow".
+
+Fallback without an Apple ID: the self-signed identity below (expect a password prompt after each rebuild).
 
 To create the identity on a new Mac (no admin needed):
 

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct IdeasScreen: View {
     @Environment(AppModel.self) private var model
-    @State private var store = IdeasStore()
+    @State private var store = IdeasStore.shared
     @State private var editing: IdeasEditTarget?
     @State private var confirmDelete = false
 
@@ -97,6 +97,7 @@ struct IdeasScreen: View {
             .listStyle(.inset)
             .scrollContentBackground(.hidden)
             .scrollEdgeEffectStyle(.soft, for: .top)
+            .rememberScroll("ideas.\(store.section)", ready: !rows.isEmpty)
             .onDeleteCommand { if !store.selection.isEmpty { confirmDelete = true } }
             .safeAreaPadding(.bottom, store.selection.count > 1 ? 60 : 0)
         }

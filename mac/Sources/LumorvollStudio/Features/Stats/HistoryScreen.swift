@@ -8,8 +8,8 @@ private struct HistoryDetailKey: Hashable {
 
 struct HistoryScreen: View {
     @Environment(AppModel.self) private var model
-    @State private var store = HistoryStore()
-    @State private var query = ""
+    @State private var store = HistoryStore.shared
+    @Remembered("history.query") private var query = ""
 
     var body: some View {
         Group {
@@ -48,6 +48,7 @@ struct HistoryScreen: View {
         .listStyle(.inset)
         .scrollContentBackground(.hidden)
         .scrollEdgeEffectStyle(.soft, for: .top)
+        .rememberScroll("history", ready: !store.filtered(query).isEmpty)
         .overlay {
             if store.filtered(query).isEmpty {
                 if store.state == .loading || store.state == .idle {

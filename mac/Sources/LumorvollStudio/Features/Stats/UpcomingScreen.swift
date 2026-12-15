@@ -2,8 +2,8 @@ import SwiftUI
 
 struct UpcomingScreen: View {
     @Environment(AppModel.self) private var model
-    @State private var hideDone = false
-    @State private var showEarlier = false
+    @Remembered("upcoming.hideDone") private var hideDone = false
+    @Remembered("upcoming.showEarlier") private var showEarlier = false
     /// A posted slot whose post is shown in the inspector column.
     @State private var opened: DashUpcoming?
     private let index = PostsIndex.shared
@@ -152,6 +152,7 @@ private struct UpcomingContent: View {
             .frame(maxWidth: .infinity)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
+        .rememberScroll("upcoming", ready: !all.isEmpty)
     }
 
     /// Posted slots open their post's detail; planned ones stay plain rows.

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct CommentsScreen: View {
     @Environment(AppModel.self) private var model
-    @State private var store = CommentsStore()
+    @State private var store = CommentsStore.shared
 
     var body: some View {
         Group {
@@ -141,6 +141,7 @@ struct CommentsScreen: View {
         .listStyle(.inset)
         .scrollContentBackground(.hidden)
         .scrollEdgeEffectStyle(.soft, for: .top)
+        .rememberScroll("comments", ready: !store.visible.isEmpty)
         .animation(.smooth, value: store.visible.map { $0.id })
         .onDeleteCommand { Task { await store.mark(store.selection, .hidden, model: model) } }
         .overlay(alignment: .bottom) {

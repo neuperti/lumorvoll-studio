@@ -15,9 +15,10 @@ enum PostCheckState: Equatable {
 
 enum PostCheck {
     /// Platforms the server polls through the day.
-    static let polled: Set<String> = ["youtube", "instagram", "mastodon", "pixelfed", "dailymotion", "peertube"]
-    /// Platforms read once a day (06:12), so a post shows up the next morning.
-    static let dailyPush: Set<String> = ["linkedin", "loops"]
+    static let polled: Set<String> = ["youtube", "instagram", "mastodon", "pixelfed", "dailymotion", "peertube", "loops", "linkedin"]
+    /// Platforms read once a day, so a post shows up the next morning. Empty since 2.36: Loops is polled by
+    /// the server (update 26) and a Mac Mini task pushes each LinkedIn post 1–31 min after its slot.
+    static let dailyPush: Set<String> = []
 
     static func platform(_ u: DashUpcoming) -> String { PostMatch.platform(u.platform) }
 

@@ -85,8 +85,8 @@ private func formatsDeadlineColor(_ f: StudioFormat, today: String) -> Color {
 
 struct FormatsScreen: View {
     @Environment(AppModel.self) private var model
-    @State private var store = FormatsStore()
-    @State private var selection: Set<Int> = []
+    @State private var store = FormatsStore.shared
+    @Remembered("formats.selection") private var selection: Set<Int> = []
 
     var body: some View {
         if model.api == nil {
@@ -192,6 +192,7 @@ struct FormatsScreen: View {
             }
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
+        .rememberScroll("formats.\(store.filter)", ready: !(pinned.isEmpty && rest.isEmpty))
         .onExitCommand { selection = [] }
     }
 
@@ -249,6 +250,7 @@ struct FormatsScreen: View {
         if selection.count == 1, let id = selection.first, let f = store.format(id: id) {
             FormatsDetail(format: f, today: store.today,
                           onStatus: { st in Task { await store.setStatus(api: model.api, ids: [id], status: st) } },
+                          onPin: { Task { await store.togglePin(api: model.api, f) } },
                           onNotes: { text in await store.setNotes(api: model.api, id: id, notes: text) })
                 .id(f.id)
         } else {
@@ -345,16 +347,20 @@ private struct FormatsDetail: View {
     let format: StudioFormat
     let today: String
     let onStatus: (String) -> Void
+    /// Pin (status "interesting") or unpin (back to "new").
+    let onPin: () -> Void
     let onNotes: (String) async -> Void
 
     @Environment(\.openURL) private var openURL
     @State private var notes: String
     @State private var savedNotes: String
 
-    init(format: StudioFormat, today: String, onStatus: @escaping (String) -> Void, onNotes: @escaping (String) async -> Void) {
+    init(format: StudioFormat, today: String, onStatus: @escaping (String) -> Void, onPin: @escaping () -> Void,
+         onNotes: @escaping (String) async -> Void) {
         self.format = format
         self.today = today
         self.onStatus = onStatus
+        self.onPin = onPin
         self.onNotes = onNotes
         self._notes = State(initialValue: format.myNotes ?? "")
         self._savedNotes = State(initialValue: (format.myNotes ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
@@ -420,11 +426,24 @@ private struct FormatsDetail: View {
                 }
             }
             Spacer(minLength: 0)
-            if let u = format.url, let url = URL(string: u) {
-                Link(destination: url) { Label("Open call page", systemImage: "arrow.up.right.square") }
-                    .buttonStyle(.bordered)
+            HStack(spacing: 8) {
+                pinButton
+                if let u = format.url, let url = URL(string: u) {
+                    Link(destination: url) { Label("Open call page", systemImage: "arrow.up.right.square") }
+                        .buttonStyle(.bordered)
+                }
             }
         }
+    }
+
+    @ViewBuilder private var pinButton: some View {
+        let pinned = format.formatsIsPinned
+        Button(action: onPin) {
+            Label(pinned ? "Pinned" : "Pin", systemImage: pinned ? "pin.fill" : "pin")
+        }
+        .buttonStyle(.bordered)
+        .tint(pinned ? Brand.pink : nil)
+        .help(pinned ? "Unpin: back to new" : "Pin this format (marks it interesting)")
     }
 
     @ViewBuilder private var deadlineCard: some View {
