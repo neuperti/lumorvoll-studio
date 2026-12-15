@@ -9,7 +9,7 @@ APP="build/Lumorvoll Studio.app"
 VERSION_FILE="Resources/version.txt"
 
 echo "==> swift build ($CONFIG)"
-swift build -c "$CONFIG" --arch arm64
+swift build -c "$CONFIG" --arch arm64 -Xswiftc -continue-building-after-errors
 BIN="$(swift build -c "$CONFIG" --arch arm64 --show-bin-path)/LumorvollStudio"
 
 rm -rf "$APP"

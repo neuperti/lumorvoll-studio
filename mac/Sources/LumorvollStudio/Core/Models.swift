@@ -72,7 +72,7 @@ struct APIPost: Codable, Hashable, Identifiable, Sendable {
     var publishedDate: Date? { ISODate.parse(publishedAt) }
     var displayTitle: String {
         let t = (title ?? "").split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
-        return t.map(String.init) ?? "(untitled)"
+        return t ?? "(untitled)"
     }
 }
 
