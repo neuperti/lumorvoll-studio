@@ -221,9 +221,17 @@ struct HomeWidgetGallery: View {
 
     var body: some View {
         NavigationSplitView {
+            // Same groups and order as the app's sidebar.
             List(selection: $section) {
-                ForEach(sections) { d in
-                    Label(d.title, systemImage: d.symbol).tag(d)
+                ForEach([("Stats", Destination.stats), ("Inbox", Destination.inbox), ("Stage", Destination.stage)], id: \.0) { group in
+                    let items = group.1.filter(sections.contains)
+                    if !items.isEmpty {
+                        Section(group.0) {
+                            ForEach(items) { d in
+                                Label(d.title, systemImage: d.symbol).tag(d)
+                            }
+                        }
+                    }
                 }
             }
             .navigationSplitViewColumnWidth(190)
