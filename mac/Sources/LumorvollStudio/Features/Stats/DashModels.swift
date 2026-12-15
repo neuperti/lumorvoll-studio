@@ -158,6 +158,24 @@ struct DashLink: Decodable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// The weekly Analyst summary (optional in stats.json, newest first).
+struct DashAnalyst: Decodable, Hashable, Identifiable, Sendable {
+    var week = ""
+    var title: String?
+    var summary: String?
+    var shows: [String] = []
+    var lessons: [String] = []
+    var decisions: [String] = []
+    var id: String { week }
+
+    private enum CodingKeys: String, CodingKey { case week, title, summary, shows, lessons, decisions }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        week = c.dStr(.week) ?? ""; title = c.dStr(.title); summary = c.dStr(.summary)
+        shows = c.dList(String.self, .shows); lessons = c.dList(String.self, .lessons); decisions = c.dList(String.self, .decisions)
+    }
+}
+
 struct DashDashboard: Decodable, Sendable {
     var schema: Int?
     var generated: String?
@@ -169,9 +187,11 @@ struct DashDashboard: Decodable, Sendable {
     var posts: [DashPost] = []
     var upcoming: [DashUpcoming] = []
     var links: [DashLink] = []
+    /// Optional weekly Analyst summaries, newest first.
+    var analyst: [DashAnalyst] = []
 
     private enum CodingKeys: String, CodingKey {
-        case schema, generated, today, weeks, platforms, weekly, posts, upcoming, links
+        case schema, generated, today, weeks, platforms, weekly, posts, upcoming, links, analyst
         case latestWeek = "latest_week"
     }
     init(from decoder: Decoder) throws {
@@ -185,6 +205,7 @@ struct DashDashboard: Decodable, Sendable {
         var up = c.dList(DashUpcoming.self, .upcoming)
         for i in up.indices { up[i].uid = i }
         upcoming = up
+        analyst = c.dList(DashAnalyst.self, .analyst)
         var ln = c.dList(DashLink.self, .links)
         for i in ln.indices { ln[i].uid = i }
         links = ln
