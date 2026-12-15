@@ -104,6 +104,10 @@ extension APIClient {
     // MARK: Health / overview
     func health() async throws -> Health { try await call("GET", "/health") }
     func overview() async throws -> Overview { try await call("GET", "/overview") }
+    /// Gains per day or hour from the server's own readings (update 22); days 1–120.
+    func overviewSeries(bucket: String, days: Int) async throws -> OverviewSeries {
+        try await call("GET", "/overview/series", query: [("bucket", bucket), ("days", String(days))])
+    }
 
     // MARK: Content and posts
     func content(since: String? = nil, includeHidden: Bool = false) async throws -> SyncResult<ContentItem> {

@@ -182,13 +182,15 @@ struct GlassChips<T: Hashable>: View {
     @Binding var selection: T
     let label: (T) -> String
     var symbol: (T) -> String? = { _ in nil }
+    var disabled: (T) -> Bool = { _ in false }
     @Namespace private var ns
 
     init(options: [T], selection: Binding<T>, symbol: @escaping (T) -> String? = { _ in nil },
-         label: @escaping (T) -> String) {
+         disabled: @escaping (T) -> Bool = { _ in false }, label: @escaping (T) -> String) {
         self.options = options
         self._selection = selection
         self.symbol = symbol
+        self.disabled = disabled
         self.label = label
     }
 
@@ -208,6 +210,8 @@ struct GlassChips<T: Hashable>: View {
                         .padding(.horizontal, 12).padding(.vertical, 6)
                     }
                     .buttonStyle(.plain)
+                    .disabled(disabled(opt))
+                    .opacity(disabled(opt) ? 0.4 : 1)
                     .glassEffect(on ? .regular.tint(Brand.teal.opacity(0.55)) : .regular, in: .capsule)
                     .glassEffectID(String(describing: opt), in: ns)
                 }

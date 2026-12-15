@@ -137,12 +137,54 @@ private struct DashChartCard: View {
     let d: DashDashboard
     @Binding var metric: DashMetric
     @Binding var log: Bool
+    @Environment(AppModel.self) private var model
+    @AppStorage("overviewBucket") private var bucketRaw = OverviewBucket.weekly.rawValue
     @State private var hidden: Set<String> = []
     @State private var selected: String?
+    @State private var server: OverviewSeries?
+    @State private var loadError: String?
+    @State private var loading = false
 
+    private var bucket: OverviewBucket { OverviewBucket(rawValue: bucketRaw) ?? .weekly }
     private var weeks: [String] { d.chartWeeks }
+    /// Same period as the weekly chart: weeks shown × 7 days, 7…120.
+    private var days: Int { min(max(weeks.count * 7, 7), 120) }
 
-    private var series: [DashSeries] {
+    // MARK: Data
+
+    /// x labels and one series per platform for the current mode and metric.
+    private var chartData: (labels: [String], series: [DashSeries]) {
+        if bucket == .weekly { return (weeks.map { dashWeekLabel($0) }, weeklySeries) }
+        guard let srv = server else { return ([], []) }
+        // Drop leading buckets where no platform has any reading yet (server readings start 14 Dec).
+        let n = srv.buckets.count
+        var first = 0
+        while first < n && !srv.series.contains(where: { s in
+            [DashMetric.views, .interactions, .watch, .followers].contains { m in
+                let v = s.values(m)
+                return v.map { first < $0.count && $0[first] != nil } ?? false
+            }
+        }) { first += 1 }
+        let labels = srv.buckets[first...].map(OverviewSeriesFmt.label)
+        let series: [DashSeries] = srv.series.compactMap { ps in
+            guard let vals = ps.values(metric) else { return nil }
+            var pts: [DashPoint] = []
+            var last: Double?
+            for i in first..<min(n, vals.count) {
+                var v = vals[i]
+                if metric == .followers {
+                    if v == nil { v = last } else { last = v }
+                }
+                if let v { pts.append(DashPoint(platform: ps.platform, week: OverviewSeriesFmt.label(srv.buckets[i]), value: v)) }
+            }
+            return pts.isEmpty ? nil : DashSeries(key: ps.platform, name: d.platformName(ps.platform), points: pts)
+        }
+        return (labels, series.sorted { a, b in
+            (Platform.order.firstIndex(of: a.key) ?? 99, a.key) < (Platform.order.firstIndex(of: b.key) ?? 99, b.key)
+        })
+    }
+
+    private var weeklySeries: [DashSeries] {
         d.platformKeys.compactMap { k in
             var pts: [DashPoint] = []
             for w in weeks {
@@ -154,55 +196,117 @@ private struct DashChartCard: View {
         }
     }
 
-    private func scaled(_ v: Double) -> Double { log ? log10(max(v, 0) + 1) : v }
+    /// In Daily/Hourly a metric without any data in the answer is greyed out.
+    private func metricDisabled(_ m: DashMetric) -> Bool {
+        guard bucket != .weekly, let srv = server else { return false }
+        return !srv.series.contains { ($0.values(m) ?? []).contains { $0 != nil } }
+    }
 
-    var body: some View {
-        let all = series
-        let visible = all.filter { !hidden.contains($0.key) }
-        Card {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    GlassChips(options: DashMetric.allCases, selection: $metric) { $0.label }
-                    Spacer()
-                    Toggle("Log scale", isOn: $log.animation(.smooth)).toggleStyle(.switch).controlSize(.small)
-                }
-                if all.isEmpty {
-                    Text("No readable \(metric.label.lowercased()) data yet.")
-                        .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 200)
-                } else {
-                    chart(visible)
-                    legend(all)
-                }
-            }
+    private struct LoadKey: Hashable { let bucket: OverviewBucket; let days: Int; let tick: Int }
+
+    private func load(force: Bool) async {
+        guard bucket != .weekly else { return }
+        guard let api = model.api else { loadError = "Daily and hourly numbers need the server key (Settings)."; return }
+        loading = server == nil
+        defer { loading = false }
+        do {
+            server = try await OverviewSeriesCache.shared.get(api: api, bucket: bucket, days: days, force: force)
+            loadError = nil
+        } catch {
+            if Task.isCancelled { return }
+            loadError = error.localizedDescription
         }
     }
 
-    private func chart(_ visible: [DashSeries]) -> some View {
-        let labels = weeks.map { dashWeekLabel($0) }
+    private func scaled(_ v: Double) -> Double { log ? log10(max(v, 0) + 1) : v }
+
+    // MARK: View
+
+    var body: some View {
+        let data = chartData
+        let visible = data.series.filter { !hidden.contains($0.key) }
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Picker("Period", selection: Binding(get: { bucket }, set: { b in
+                    server = nil
+                    selected = nil
+                    bucketRaw = b.rawValue
+                })) {
+                    ForEach(OverviewBucket.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                HStack(alignment: .top) {
+                    GlassChips(options: DashMetric.allCases, selection: $metric, disabled: metricDisabled) { $0.label }
+                    Spacer()
+                    Toggle("Log scale", isOn: $log.animation(.smooth)).toggleStyle(.switch).controlSize(.small)
+                }
+                if bucket != .weekly && server == nil && loadError == nil {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 320)
+                } else if let e = loadError, bucket != .weekly {
+                    ErrorBanner(message: e) { Task { await load(force: true) } }
+                } else if data.series.isEmpty {
+                    Text("No readable \(metric.label.lowercased()) data yet.")
+                        .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 200)
+                } else {
+                    chart(visible, labels: data.labels)
+                    legend(data.series)
+                    if bucket != .weekly, let first = data.labels.first {
+                        Text(note(first)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .task(id: LoadKey(bucket: bucket, days: days, tick: model.refreshTick)) { await load(force: false) }
+        .onChange(of: server?.buckets.count) { _, _ in
+            if metricDisabled(metric), let m = DashMetric.allCases.first(where: { !metricDisabled($0) }) { metric = m }
+        }
+    }
+
+    private func note(_ first: String) -> String {
+        let per = bucket == .hourly ? "hour" : "day"
+        let lead = metric == .followers ? "Followers per \(per)" : "Gained per \(per)"
+        return "\(lead) · from the server's own readings, which start \(first)"
+    }
+
+    /// At most `maxLabels` evenly spaced labels on the x axis.
+    private func axisLabels(_ labels: [String]) -> [String] {
+        guard bucket != .weekly, labels.count > bucket.maxLabels else { return labels }
+        let step = max(Int((Double(labels.count) / Double(bucket.maxLabels)).rounded(.up)), 1)
+        // Start half a step in, so the first and last labels are not cut off at the chart's edges.
+        return stride(from: step / 2, to: labels.count, by: step).map { labels[$0] }
+    }
+
+    private func chart(_ visible: [DashSeries], labels: [String]) -> some View {
         let rawMax = visible.flatMap { $0.points }.map { $0.value }.max() ?? 0
         let decades = max(1, Int(ceil(log10(rawMax + 1))))
         let top: Double = log ? Double(decades) : dashNiceMax(rawMax)
         let ticks: [Double] = log ? (0...decades).map { Double($0) } : (0...4).map { top * Double($0) / 4 }
+        let markers = labels.count <= 40
+        let smooth: InterpolationMethod = bucket == .weekly ? .catmullRom : .monotone
         return Chart {
             ForEach(visible) { s in
                 ForEach(s.points) { p in
-                    AreaMark(x: .value("Week", p.week), y: .value("Value", scaled(p.value)),
+                    AreaMark(x: .value("Period", p.week), y: .value("Value", scaled(p.value)),
                              series: .value("Platform", s.key), stacking: .unstacked)
                         .foregroundStyle(LinearGradient(colors: [Platform.color(s.key).opacity(0.22), Platform.color(s.key).opacity(0.0)],
                                                         startPoint: .top, endPoint: .bottom))
-                        .interpolationMethod(.catmullRom)
-                    LineMark(x: .value("Week", p.week), y: .value("Value", scaled(p.value)),
+                        .interpolationMethod(smooth)
+                    LineMark(x: .value("Period", p.week), y: .value("Value", scaled(p.value)),
                              series: .value("Platform", s.key))
                         .foregroundStyle(Platform.color(s.key))
-                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-                        .interpolationMethod(.catmullRom)
-                    PointMark(x: .value("Week", p.week), y: .value("Value", scaled(p.value)))
-                        .foregroundStyle(Platform.color(s.key))
-                        .symbolSize(40)
+                        .lineStyle(StrokeStyle(lineWidth: bucket == .hourly ? 1.8 : 2.5, lineCap: .round, lineJoin: .round))
+                        .interpolationMethod(smooth)
+                    if markers {
+                        PointMark(x: .value("Period", p.week), y: .value("Value", scaled(p.value)))
+                            .foregroundStyle(Platform.color(s.key))
+                            .symbolSize(40)
+                    }
                 }
             }
             if let sel = selected {
-                RuleMark(x: .value("Week", sel))
+                RuleMark(x: .value("Period", sel))
                     .foregroundStyle(.secondary.opacity(0.4))
                     .annotation(position: .top, spacing: 4, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                         callout(sel, visible)
@@ -212,6 +316,12 @@ private struct DashChartCard: View {
         .chartXScale(domain: labels)
         .chartYScale(domain: 0...top)
         .chartXSelection(value: $selected)
+        .chartXAxis {
+            AxisMarks(values: axisLabels(labels)) { _ in
+                AxisGridLine()
+                AxisValueLabel()
+            }
+        }
         .chartYAxis {
             AxisMarks(values: ticks) { value in
                 AxisGridLine()
@@ -225,11 +335,11 @@ private struct DashChartCard: View {
         .frame(height: 320)
     }
 
-    private func callout(_ week: String, _ visible: [DashSeries]) -> some View {
+    private func callout(_ x: String, _ visible: [DashSeries]) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("W" + week.replacingOccurrences(of: "W", with: "")).font(.caption.weight(.semibold))
+            Text(bucket == .weekly ? "W" + x.replacingOccurrences(of: "W", with: "") : x).font(.caption.weight(.semibold))
             ForEach(visible) { s in
-                if let p = s.points.first(where: { $0.week == week }) {
+                if let p = s.points.first(where: { $0.week == x }) {
                     HStack(spacing: 6) {
                         Circle().fill(Platform.color(s.key)).frame(width: 7, height: 7)
                         Text(s.name).font(.caption)
