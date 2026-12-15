@@ -23,6 +23,7 @@ struct WidgetShell<Content: View>: View {
             header
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .clipped()   // a list that is too long for a low cell is cut, never drawn over the edge
         }
         .padding(small ? 14 : 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -124,6 +125,11 @@ private func deltaText(_ v: Double?, suffix: String = "") -> some View {
 
 // MARK: - Dispatcher
 
+extension EnvironmentValues {
+    /// True when the board has shrunk its cells to fit the window: lists show fewer rows.
+    @Entry var homeWidgetLow = false
+}
+
 struct HomeWidgetView: View {
     let item: HomeWidgetItem
     /// The size actually shown (extra large falls back to large on narrow boards).
@@ -156,6 +162,7 @@ struct HomeWidgetView: View {
 // MARK: - Today's posts
 
 private struct TodayPostsWidget: View {
+    @Environment(\.homeWidgetLow) private var low
     let size: HomeWidgetSize; let glass: Bool; let d: HomeWidgetData
 
     private var items: [HomePlanItem] { d.plan }
@@ -178,7 +185,7 @@ private struct TodayPostsWidget: View {
                 case .medium: list(3)
                 case .large:
                     VStack(alignment: .leading, spacing: 0) {
-                        list(7)
+                        list(low ? 5 : 7)
                         Spacer(minLength: 0)
                         if items.count <= 5, let n = d.nextPosts.first {
                             Divider().padding(.vertical, 6)
@@ -289,6 +296,7 @@ private struct TodayPostsWidget: View {
 // MARK: - Comments
 
 private struct CommentsWidget: View {
+    @Environment(\.homeWidgetLow) private var low
     let size: HomeWidgetSize; let glass: Bool; let d: HomeWidgetData
     @Environment(AppModel.self) private var model
 
@@ -318,13 +326,13 @@ private struct CommentsWidget: View {
                 case .large:
                     VStack(alignment: .leading, spacing: 4) {
                         countRow
-                        ForEach(d.latestComments.prefix(3)) { c in commentButton(c) }
+                        ForEach(d.latestComments.prefix(low ? 2 : 3)) { c in commentButton(c) }
                     }
                 case .extraLarge:
                     VStack(alignment: .leading, spacing: 4) {
                         countRow
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], alignment: .leading, spacing: 2) {
-                            ForEach(d.latestComments.prefix(6)) { c in commentButton(c) }
+                            ForEach(d.latestComments.prefix(low ? 4 : 6)) { c in commentButton(c) }
                         }
                     }
                 }
@@ -371,6 +379,7 @@ private struct CommentsWidget: View {
 // MARK: - Gigs
 
 private struct GigsWidget: View {
+    @Environment(\.homeWidgetLow) private var low
     let size: HomeWidgetSize; let glass: Bool; let d: HomeWidgetData
     @Environment(AppModel.self) private var model
 
@@ -401,7 +410,7 @@ private struct GigsWidget: View {
                     }
                 case .large:
                     VStack(alignment: .leading, spacing: 2) {
-                        ForEach(d.gigs.prefix(4)) { g in rowButton(g, detail: false) }
+                        ForEach(d.gigs.prefix(low ? 2 : 4)) { g in rowButton(g, detail: false) }
                         Spacer(minLength: 0)
                         Button("Show all gigs") { model.destination = .gigs }
                             .buttonStyle(.borderless).font(.callout).padding(.leading, 8)
@@ -675,6 +684,7 @@ private struct TopContentWidget: View {
 // MARK: - Ideas
 
 private struct PinnedIdeasWidget: View {
+    @Environment(\.homeWidgetLow) private var low
     let size: HomeWidgetSize; let glass: Bool; let d: HomeWidgetData
 
     var body: some View {
@@ -691,7 +701,7 @@ private struct PinnedIdeasWidget: View {
                     }
                 }
             } else {
-                let n = size == .medium ? 3 : 8
+                let n = size == .medium ? 3 : (low ? 6 : 8)
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(d.pinned.prefix(n)) { i in
                         HomeRowButton(destination: .ideas) {

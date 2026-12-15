@@ -7,9 +7,18 @@ enum HomeWidgetGrid {
 
     static func columns(for width: CGFloat) -> Int { max(2, Int((width + gap) / (target + gap))) }
 
-    static func cell(width: CGFloat, columns: Int) -> CGSize {
+    /// Lowest a cell gets before the board scrolls instead.
+    static let minHeight: CGFloat = 120
+
+    /// Width from the columns; height square-ish, but shrunk (down to `minHeight`) so `rows` fit into `available`.
+    static func cell(width: CGFloat, columns: Int, rows: Int = 0, available: CGFloat? = nil) -> CGSize {
         let w = (width - gap * CGFloat(columns - 1)) / CGFloat(columns)
-        return CGSize(width: w, height: min(max(w, 160), 190))
+        var h = min(max(w, 160), 190)
+        if let available, rows > 0 {
+            let fit = (available - gap * CGFloat(rows - 1)) / CGFloat(rows)
+            h = min(h, max(minHeight, fit.rounded(.down)))
+        }
+        return CGSize(width: w, height: h)
     }
 
     static func frame(_ size: HomeWidgetSize, cell: CGSize) -> CGSize {
@@ -23,12 +32,14 @@ enum HomeWidgetGrid {
 struct HomeWidgetBoard: View {
     let data: HomeWidgetData
     let width: CGFloat
+    /// Height on screen for the board; the cells shrink to fit it (nil: natural size).
+    var available: CGFloat? = nil
     @State private var layout = HomeLayoutStore.shared
 
     var body: some View {
         let cols = HomeWidgetGrid.columns(for: width)
-        let cell = HomeWidgetGrid.cell(width: width, columns: cols)
         let packed = HomeWidgetPacking.pack(layout.items, columns: cols)
+        let cell = HomeWidgetGrid.cell(width: width, columns: cols, rows: packed.rows, available: available)
         let height = CGFloat(packed.rows) * cell.height + HomeWidgetGrid.gap * CGFloat(max(packed.rows - 1, 0))
 
         ZStack(alignment: .topLeading) {
@@ -38,6 +49,7 @@ struct HomeWidgetBoard: View {
                     let f = HomeWidgetGrid.frame(size, cell: cell)
                     HomeWidgetTile(item: it, size: size, data: data, layout: layout)
                         .frame(width: f.width, height: f.height)
+                        .environment(\.homeWidgetLow, cell.height < 150)
                         .offset(x: CGFloat(slot.col) * (cell.width + HomeWidgetGrid.gap),
                                 y: CGFloat(slot.row) * (cell.height + HomeWidgetGrid.gap))
                         .transition(.scale(scale: 0.85).combined(with: .opacity))
@@ -47,6 +59,7 @@ struct HomeWidgetBoard: View {
         .frame(width: width, height: max(height, cell.height), alignment: .topLeading)
         .animation(.spring(response: 0.38, dampingFraction: 0.82), value: layout.items)
         .animation(.spring(response: 0.38, dampingFraction: 0.82), value: cols)
+        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: cell.height)
         .onDrop(of: [.text], delegate: BoardDrop(layout: layout, hit: { p in
             // The widget under the pointer, from the packed grid.
             let col = Int(p.x / (cell.width + HomeWidgetGrid.gap)), row = Int(p.y / (cell.height + HomeWidgetGrid.gap))
@@ -66,6 +79,9 @@ private struct HomeWidgetTile: View {
     @Bindable var layout: HomeLayoutStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var wiggle = false
+    /// Per widget, so the board doesn't sway in step (iPadOS style): a slightly different angle and pace.
+    @State private var amplitude = Double.random(in: 0.6...0.75)
+    @State private var period = Double.random(in: 0.12...0.145)
 
     var body: some View {
         HomeWidgetView(item: item, size: size, data: data)
@@ -114,10 +130,10 @@ private struct HomeWidgetTile: View {
                 }
             }
             .opacity(layout.dragging == item.id ? 0.4 : 1)
-            .rotationEffect(.degrees(layout.editing && !reduceMotion ? (wiggle ? 0.9 : -0.9) : 0))
+            .rotationEffect(.degrees(layout.editing && !reduceMotion ? (wiggle ? amplitude : -amplitude) : 0))
             .onChange(of: layout.editing, initial: true) { _, on in
-                guard on, !reduceMotion else { wiggle = false; return }
-                withAnimation(.easeInOut(duration: 0.14).repeatForever(autoreverses: true).delay(Double.random(in: 0...0.12))) {
+                guard on, !reduceMotion else { withAnimation(.easeOut(duration: 0.15)) { wiggle = false }; return }
+                withAnimation(.easeInOut(duration: period).repeatForever(autoreverses: true).delay(Double.random(in: 0...period))) {
                     wiggle = true
                 }
             }

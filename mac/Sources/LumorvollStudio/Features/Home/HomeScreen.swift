@@ -56,6 +56,16 @@ private struct HomeContent: View {
     @Environment(AppModel.self) private var model
     @State private var layout = HomeLayoutStore.shared
     @State private var width: CGFloat = 1000
+    /// Visible height of the Home area; the board's cells shrink so the whole layout fits without scrolling.
+    @State private var viewport: CGFloat = 0
+    @State private var heroHeight: CGFloat = 0
+    private static let pad: CGFloat = 20
+    private static let spacing: CGFloat = 14
+
+    private var boardHeight: CGFloat? {
+        guard viewport > 0 else { return nil }
+        return viewport - Self.pad * 2 - heroHeight - Self.spacing
+    }
     private let apply = ApplyNextModel.shared
 
     private var today: String { ISODate.dayString(now) }
@@ -92,19 +102,21 @@ private struct HomeContent: View {
     var body: some View {
         let data = self.data
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: Self.spacing) {
                 hero
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
                 if model.api == nil && dash == nil {
                     ConnectServerView().padding(.top, 40)
                 } else {
-                    HomeWidgetBoard(data: data, width: width)
+                    HomeWidgetBoard(data: data, width: width, available: boardHeight)
                 }
             }
-            .padding(24)
+            .padding(Self.pad)
             .frame(maxWidth: 1280)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width - 48 } action: { width = max($0, 200) }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width - Self.pad * 2 } action: { width = max($0, 200) }
             .frame(maxWidth: .infinity)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .task(id: data.applyCandidates.map(\.id)) { await apply.update(data.applyCandidates, today: today) }
         // Desktop widgets: refreshed with the data (written only when something changed).
@@ -119,21 +131,21 @@ private struct HomeContent: View {
 
     // MARK: Hero
 
+    /// Compact, so the widgets get the room: greeting and date on one line, the hint below.
     private var hero: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(HomeLogic.greeting(now))
-                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                    .font(.system(size: 30, weight: .bold, design: .rounded))
                 Text(HomeLogic.longDate(now))
-                    .font(.system(size: 20, weight: .medium, design: .rounded))
+                    .font(.system(size: 18, weight: .medium, design: .rounded))
                     .foregroundStyle(Brand.tealText)
-                Text(layout.editing ? "Drag to rearrange · right-click to resize · − to remove" : "What matters right now")
-                    .foregroundStyle(.secondary)
-                    .contentTransition(.opacity)
+                Spacer()
             }
-            Spacer()
+            Text(layout.editing ? "Drag to rearrange · right-click to resize · − to remove" : "What matters right now")
+                .foregroundStyle(.secondary)
+                .contentTransition(.opacity)
         }
-        .padding(.top, 8)
     }
 }
 

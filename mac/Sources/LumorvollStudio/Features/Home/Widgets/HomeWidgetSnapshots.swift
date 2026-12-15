@@ -19,8 +19,8 @@ enum HomeWidgetSnapshots {
         let loading = HomeWidgetData(now: live.now, today: live.today, loaded: false, connected: true)
         let folder = URL(fileURLWithPath: dir, isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let cell = CGSize(width: 170, height: 170)
-
+        // Normal cells, and the smallest the board shrinks to (wide and low) to fit the window.
+        for (cell, suffix) in [(CGSize(width: 170, height: 170), ""), (CGSize(width: 190, height: HomeWidgetGrid.minHeight), "-min")] {
         for scheme in [ColorScheme.light, .dark] {
             let tag = scheme == .dark ? "dark" : "light"
             for kind in HomeWidgetKind.allCases {
@@ -35,6 +35,7 @@ enum HomeWidgetSnapshots {
                                     let f = HomeWidgetGrid.frame(s, cell: cell)
                                     HomeWidgetView(item: HomeWidgetItem(kind: kind, size: s, glass: st.2), size: s, data: st.1)
                                         .frame(width: f.width, height: f.height)
+                                        .environment(\.homeWidgetLow, cell.height < 150)
                                 }
                             }
                         }
@@ -43,8 +44,9 @@ enum HomeWidgetSnapshots {
                 .padding(24)
                 .background(LinearGradient(colors: scheme == .dark ? [Color(hex: 0x1C2A2A), Color(hex: 0x2A1E2E)] : [Color(hex: 0xE6F2F0), Color(hex: 0xF1E6F0)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing))
-                write(sheet, scheme: scheme, model: model, to: folder.appendingPathComponent("\(kind.rawValue)-\(tag).png"))
+                write(sheet, scheme: scheme, model: model, to: folder.appendingPathComponent("\(kind.rawValue)\(suffix)-\(tag).png"))
             }
+            if !suffix.isEmpty { continue }
             for cols in [2, 4, 6] {
                 let w = CGFloat(cols) * cell.width + CGFloat(cols - 1) * HomeWidgetGrid.gap
                 let board = HomeWidgetBoard(data: live, width: w)
@@ -52,6 +54,7 @@ enum HomeWidgetSnapshots {
                     .background(scheme == .dark ? Color(hex: 0x1C2424) : Color(hex: 0xEEF3F2))
                 write(board, scheme: scheme, model: model, to: folder.appendingPathComponent("board-\(cols)col-\(tag).png"))
             }
+        }
         }
         desktop(folder: folder, model: model)
         try? "done".write(to: folder.appendingPathComponent("DONE"), atomically: true, encoding: .utf8)
