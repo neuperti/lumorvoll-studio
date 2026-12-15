@@ -92,8 +92,14 @@ enum PostCheck {
                 let sp = platform(p)
                 guard sp == "pixelfed" || sp == "peertube" else { continue }
                 let there = posts.filter { $0.platform == sp && PostMatch.berlinDay($0.publishedAt) == e.day }
-                let match = there.first { titlesMatch($0.title, p.title) } ?? (there.count == 1 ? there.first : nil)
-                if let id = match?.contentId { sourceIds.insert(id) }
+                if let match = there.first(where: { titlesMatch($0.title, p.title) }) ?? (there.count == 1 ? there.first : nil) {
+                    if let id = match.contentId { sourceIds.insert(id) }
+                } else {
+                    // Nothing to go by on its own platform: any same-day post on any platform with its title.
+                    for q in posts where PostMatch.berlinDay(q.publishedAt) == e.day && titlesMatch(q.title, p.title) {
+                        if let id = q.contentId { sourceIds.insert(id) }
+                    }
+                }
             }
             if !sourceIds.isEmpty,
                inWindow.contains(where: { $0.platform == "mastodon" && $0.contentId.map(sourceIds.contains) == true }) {
