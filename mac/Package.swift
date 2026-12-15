@@ -23,7 +23,9 @@ let package = Package(
             dependencies: ["StudioWidgetShared"],
             path: "Sources/LumorvollWidgets",
             swiftSettings: [.swiftLanguageMode(.v5), .unsafeFlags(["-application-extension"])],
-            linkerSettings: [.unsafeFlags(["-Xlinker", "-application_extension"])]
+            // Entry point as Xcode links app extensions: NSExtensionMain sets up the extension, then calls main.
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-application_extension", "-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"]),
+                             .linkedFramework("Foundation")]
         ),
     ]
 )

@@ -43,6 +43,13 @@ echo "==> widget extension (WidgetKit)"
 mkdir -p "$APPEX/Contents/MacOS" "$APPEX/Contents/Resources"
 cp "$BINDIR/LumorvollWidgets" "$APPEX/Contents/MacOS/LumorvollWidgets"
 cp Resources/Widgets-Info.plist "$APPEX/Contents/Info.plist"
+# The SDK and Xcode keys Xcode writes into every extension's Info.plist.
+SDKV="$(xcrun --sdk macosx --show-sdk-version)"; SDKB="$(xcrun --sdk macosx --show-sdk-build-version)"
+for kv in "DTSDKName:macosx$SDKV" "DTSDKBuild:$SDKB" "DTPlatformVersion:$SDKV" "DTPlatformBuild:$SDKB" \
+          "DTXcode:$(xcodebuild -version | awk '/Xcode/{split($2,v,"."); printf "%d%d%d", v[1], v[2], v[3]}')" \
+          "DTXcodeBuild:$(xcodebuild -version | awk '/Build version/{print $3}')" "BuildMachineOSBuild:$(sw_vers -buildVersion)"; do
+  /usr/libexec/PlistBuddy -c "Add :${kv%%:*} string ${kv#*:}" "$APPEX/Contents/Info.plist"
+done
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")" "$APPEX/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")" "$APPEX/Contents/Info.plist"
 # Platform glyphs for the widgets.

@@ -117,6 +117,12 @@ private struct HomeContent: View {
             .frame(maxWidth: .infinity)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
+        // Edit mode ends with a click anywhere off the widgets (gaps, below the grid, the header), like Done.
+        .contentShape(.rect)
+        .onTapGesture {
+            guard layout.editing, layout.dragging == nil else { return }
+            withAnimation(.easeOut(duration: 0.2)) { layout.editing = false }
+        }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .task(id: data.applyCandidates.map(\.id)) { await apply.update(data.applyCandidates, today: today) }
         // Desktop widgets: refreshed with the data (written only when something changed).

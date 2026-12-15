@@ -129,6 +129,8 @@ private struct HomeWidgetTile: View {
                     .transition(.scale.combined(with: .opacity))
                 }
             }
+            // In edit mode a click on a widget itself does nothing (a click beside it ends editing).
+            .gesture(TapGesture().onEnded { }, including: layout.editing ? .all : .subviews)
             .opacity(layout.dragging == item.id ? 0.4 : 1)
             .rotationEffect(.degrees(layout.editing && !reduceMotion ? (wiggle ? amplitude : -amplitude) : 0))
             .onChange(of: layout.editing, initial: true) { _, on in
