@@ -109,7 +109,7 @@ struct IdeasDraft {
     var niche = ""
     var source = ""
     var sourceUrl = ""
-    /// Emoji for the card. The server keeps it once it accepts `icon` (asked for in its next update).
+    /// Emoji for the card (server update 27 accepts `icon` on create and edit).
     var icon = ""
 
     init() {}
@@ -388,6 +388,7 @@ final class IdeasStore {
             items[idx].niche = draft.niche.isEmpty ? nil : draft.niche
             items[idx].source = draft.source.isEmpty ? nil : draft.source
             items[idx].sourceUrl = draft.sourceUrl.isEmpty ? nil : draft.sourceUrl
+            items[idx].icon = draft.icon.isEmpty ? nil : draft.icon
             items[idx].updatedAt = now
         } else if id == nil {
             var tmp = Idea(id: -1, title: draft.title.trimmingCharacters(in: .whitespacesAndNewlines))

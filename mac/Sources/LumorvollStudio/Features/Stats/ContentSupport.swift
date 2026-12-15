@@ -55,7 +55,7 @@ func contentAggregate(_ posts: [APIPost]) -> ContentAgg {
         let c = ps.reduce(0.0) { $0 + ($1.latest?.comments ?? 0) }
         per.append(ContentPlatformAgg(platform: pf, posts: ps.count, views: v, likes: l, comments: c))
     }
-    per.sort { a, b in a.views != b.views ? a.views > b.views : a.platform < b.platform }
+    per.sort { a, b in a.views != b.views ? a.views > b.views : Platform.before(a.platform, b.platform) }
     return ContentAgg(platforms: per,
                       views: per.reduce(0) { $0 + $1.views },
                       likes: per.reduce(0) { $0 + $1.likes },
@@ -138,7 +138,7 @@ func contentWatchRows(_ posts: [APIPost]) -> [ContentWatchRow] {
     }
     return rows.sorted { a, b in
         let x = a.minutes ?? -1, y = b.minutes ?? -1
-        return x != y ? x > y : a.platform < b.platform
+        return x != y ? x > y : Platform.before(a.platform, b.platform)
     }
 }
 
@@ -182,11 +182,7 @@ func contentPlatformSeries(_ posts: [APIPost]) -> [ContentLine] {
         let label = Platform.name(pf) + (hasViews ? "" : " (likes)")
         lines.append(ContentLine(key: pf, label: label, color: Platform.color(pf), metric: metric, points: pts))
     }
-    return lines.sorted {
-        let a = Platform.order.firstIndex(of: $0.key) ?? 99
-        let b = Platform.order.firstIndex(of: $1.key) ?? 99
-        return a != b ? a < b : $0.key < $1.key
-    }
+    return lines.sorted { Platform.before($0.key, $1.key) }
 }
 
 /// Chart window: the range back from the server time (or the newest point); "all" starts at the first point.

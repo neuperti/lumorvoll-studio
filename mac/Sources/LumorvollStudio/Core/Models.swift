@@ -136,7 +136,7 @@ enum ContentKind {
         }
     }
     /// Fixed order of the greyed-out (expected but missing) platform icons.
-    static let missingOrder = ["instagram", "youtube", "linkedin", "mastodon", "dailymotion", "peertube", "pixelfed", "loops"]
+    static var missingOrder: [String] { Platform.order }
 
     /// Where the item should be: its planned platforms if it has any (plus the Mastodon boost when the kind usually
     /// gets one and Pixelfed or PeerTube is planned), else the kind's usual set.

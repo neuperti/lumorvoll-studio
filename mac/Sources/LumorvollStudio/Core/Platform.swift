@@ -3,7 +3,15 @@ import AppKit
 
 /// The platforms Luca posts on. Keys match the API's `platform` values.
 enum Platform {
-    static let order = ["instagram", "youtube", "linkedin", "mastodon", "pixelfed", "peertube", "dailymotion", "loops"]
+    /// The default order wherever platforms are listed and not sorted by a value (Luca, 15 Dec);
+    /// unknown platforms come last, alphabetically. Value sorts use it for ties.
+    static let order = ["instagram", "youtube", "linkedin", "mastodon", "dailymotion", "peertube", "pixelfed", "loops"]
+    static func rank(_ key: String) -> Int { order.firstIndex(of: key) ?? order.count }
+    /// Canonical order: a before b.
+    static func before(_ a: String, _ b: String) -> Bool {
+        let ra = rank(a), rb = rank(b)
+        return ra != rb ? ra < rb : a < b
+    }
 
     /// Platforms that count no views, only likes, comments and boosts.
     static let noViews: Set<String> = ["pixelfed", "mastodon"]

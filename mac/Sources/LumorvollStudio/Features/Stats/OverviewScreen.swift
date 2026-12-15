@@ -26,7 +26,7 @@ private struct OverviewContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 if let live = model.overview?.platforms, !live.isEmpty {
-                    DashLiveStrip(platforms: live)
+                    DashLiveStrip(platforms: live.sorted { Platform.before($0.platform, $1.platform) })
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(weekTitle).font(.system(size: 26, weight: .bold, design: .rounded))
@@ -102,8 +102,8 @@ private struct DashLiveStrip: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Circle().fill(Brand.teal).frame(width: 8, height: 8)
-                Text("Live").font(.headline)
-                Text("from the server").font(.caption).foregroundStyle(.secondary)
+                Text("Live followers").font(.headline)
+                Text("from the server, change in the last 24 h and 7 days").font(.caption).foregroundStyle(.secondary)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
@@ -127,8 +127,14 @@ private struct DashLiveStrip: View {
                 PlatformGlyph(key: p.platform, size: 18)
                 Text(Platform.name(p.platform)).font(.callout).foregroundStyle(.secondary)
             }
-            Text(Fmt.compact(p.followers))
-                .font(.system(size: 24, weight: .semibold, design: .rounded)).monospacedDigit()
+            VStack(alignment: .leading, spacing: 0) {
+                Text(Fmt.compact(p.followers))
+                    .font(.system(size: 24, weight: .semibold, design: .rounded)).monospacedDigit()
+                Label("followers", systemImage: "person.2")
+                    .font(.caption2).foregroundStyle(.secondary)
+                    .labelStyle(.titleAndIcon)
+            }
+            .accessibilityElement(children: .combine)
             HStack(spacing: 10) {
                 change("24 h", p.change24h?.followers)
                 change("7 d", p.change7d?.followers)
@@ -218,9 +224,7 @@ private struct DashChartCard: View {
             }
             return pts.isEmpty ? nil : DashSeries(key: ps.platform, name: d.platformName(ps.platform), points: pts)
         }
-        return (labels, series.sorted { a, b in
-            (Platform.order.firstIndex(of: a.key) ?? 99, a.key) < (Platform.order.firstIndex(of: b.key) ?? 99, b.key)
-        })
+        return (labels, series.sorted { Platform.before($0.key, $1.key) })
     }
 
     private var weeklySeries: [DashSeries] {

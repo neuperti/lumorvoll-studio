@@ -89,13 +89,13 @@ private struct UpcomingContent: View {
     private var sorted: [DashUpcoming] {
         d.upcoming
             .filter { !(hideDone && ($0.done || ($0.day == todayString && state($0) == .confirmed))) }
-            .sorted { ($0.day, PostCheck.effective($0).time ?? "") < ($1.day, PostCheck.effective($1).time ?? "") }
+            .sorted { ($0.day, PostCheck.effective($0).time ?? "", Platform.rank($0.platform)) < ($1.day, PostCheck.effective($1).time ?? "", Platform.rank($1.platform)) }
     }
 
     /// Passed slots that never showed up on the server.
     private var missing: [DashUpcoming] {
         d.upcoming.filter { isPast($0) && state($0) == .missing }
-            .sorted { ($0.day, PostCheck.effective($0).time ?? "") > ($1.day, PostCheck.effective($1).time ?? "") }
+            .sorted { ($0.day, PostCheck.effective($0).time ?? "", -Platform.rank($0.platform)) > ($1.day, PostCheck.effective($1).time ?? "", -Platform.rank($1.platform)) }
     }
 
     private func groups(_ items: [DashUpcoming]) -> [UpcomingGroup] {

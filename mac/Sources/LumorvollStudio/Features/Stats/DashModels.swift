@@ -259,12 +259,13 @@ extension DashDashboard {
         return Platform.name(key)
     }
 
+    /// In the default platform order (Platform.order).
     var platformKeys: [String] {
         let k = platforms.map { $0.key }
-        if !k.isEmpty { return k }
+        if !k.isEmpty { return k.sorted(by: Platform.before) }
         var seen = Set<String>(); var out: [String] = []
         for w in weekly where !seen.contains(w.platform) { seen.insert(w.platform); out.append(w.platform) }
-        return out
+        return out.sorted(by: Platform.before)
     }
 
     var latest: String? {

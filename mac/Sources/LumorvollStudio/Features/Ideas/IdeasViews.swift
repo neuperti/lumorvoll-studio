@@ -432,18 +432,24 @@ struct IdeasEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: IdeasDraft
     @State private var tried = false
+    @State private var iconManual: Bool
 
     init(idea: Idea?, store: IdeasStore) {
         self.idea = idea
         self.store = store
-        _draft = State(initialValue: idea.map { IdeasDraft($0) } ?? IdeasDraft())
+        let d = idea.map { IdeasDraft($0) } ?? IdeasDraft()
+        _draft = State(initialValue: d)
+        _iconManual = State(initialValue: !d.icon.isEmpty)
     }
 
     var body: some View {
         VStack(spacing: 0) {
             Form {
                 Section {
-                    TextField("Title", text: $draft.title)
+                    HStack(spacing: 10) {
+                        IdeasEmojiButton(title: draft.title, icon: $draft.icon, manual: $iconManual, size: 36)
+                        TextField("Title", text: $draft.title)
+                    }
                     if tried && draft.title.trimmingCharacters(in: .whitespaces).isEmpty {
                         Text("Title is required").font(.caption).foregroundStyle(.red)
                     }
@@ -497,8 +503,8 @@ struct IdeasQuickAddSheet: View {
     @State private var title = ""
     @State private var notes = ""
     @State private var icon = ""
+    @State private var iconManual = false
     @State private var stage: IdeaStage = .pinned
-    @State private var pickEmoji = false
     @State private var busy = false
     @FocusState private var titleFocused: Bool
 
@@ -507,20 +513,7 @@ struct IdeasQuickAddSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center, spacing: 14) {
-                Button { pickEmoji = true } label: {
-                    Text(icon.isEmpty ? "💡" : icon)
-                        .font(.system(size: 30))
-                        .frame(width: 54, height: 54)
-                        .opacity(icon.isEmpty ? 0.55 : 1)
-                        .contentShape(.circle)
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .help("Pick an emoji for the card")
-                .accessibilityLabel(icon.isEmpty ? "Pick an emoji" : "Emoji \(icon), change")
-                .popover(isPresented: $pickEmoji, arrowEdge: .bottom) {
-                    IdeasEmojiPicker(selection: $icon) { pickEmoji = false }
-                }
+                IdeasEmojiButton(title: title, icon: $icon, manual: $iconManual)
                 TextField("What's the idea?", text: $title)
                     .textFieldStyle(.plain)
                     .font(.system(size: 22, weight: .semibold, design: .rounded))
@@ -572,8 +565,8 @@ struct IdeasQuickAddSheet: View {
 
 /// A small grid of emojis that suit video ideas, plus a field for any other one.
 private struct IdeasEmojiPicker: View {
-    @Binding var selection: String
-    let onDone: () -> Void
+    let selection: String
+    let onPick: (String) -> Void
     @State private var custom = ""
 
     private static let emojis = [
@@ -586,7 +579,7 @@ private struct IdeasEmojiPicker: View {
         VStack(alignment: .leading, spacing: 10) {
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(34), spacing: 4), count: 9), spacing: 4) {
                 ForEach(Self.emojis, id: \.self) { e in
-                    Button { selection = e; onDone() } label: {
+                    Button { onPick(e) } label: {
                         Text(e).font(.system(size: 22)).frame(width: 34, height: 34)
                             .background(selection == e ? Color.accentColor.opacity(0.25) : .clear, in: .rect(cornerRadius: 8))
                             .contentShape(.rect)
@@ -599,14 +592,90 @@ private struct IdeasEmojiPicker: View {
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 120)
                     .onSubmit {
-                        if let first = custom.trimmingCharacters(in: .whitespaces).first { selection = String(first); onDone() }
+                        if let first = custom.trimmingCharacters(in: .whitespaces).first { onPick(String(first)) }
                     }
                 Spacer()
                 if !selection.isEmpty {
-                    Button("No emoji") { selection = ""; onDone() }.buttonStyle(.borderless)
+                    Button("No emoji") { onPick("") }.buttonStyle(.borderless)
                 }
             }
         }
         .padding(12)
+    }
+}
+
+/// The emoji button of the idea sheets. While you type the title it suggests an emoji (sparkle badge),
+/// on the device only; once you pick one yourself the suggestion stops, and "auto" brings it back.
+struct IdeasEmojiButton: View {
+    let title: String
+    @Binding var icon: String
+    @Binding var manual: Bool
+    var size: CGFloat = 54
+    @State private var suggestion: EmojiSuggester.Suggestion?
+    @State private var picking = false
+
+    private var shown: String { icon.isEmpty ? "💡" : icon }
+    private var isAuto: Bool { !manual && suggestion != nil && !icon.isEmpty }
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Button { picking = true } label: {
+                Text(shown)
+                    .font(.system(size: size * 0.56))
+                    .frame(width: size, height: size)
+                    .opacity(icon.isEmpty ? 0.5 : 1)
+                    .contentShape(.circle)
+                    .contentTransition(.opacity)
+                    .animation(.smooth(duration: 0.2), value: shown)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .overlay(alignment: .topTrailing) {
+                if isAuto {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(Brand.teal)
+                        .padding(3)
+                        .background(.regularMaterial, in: .circle)
+                        .offset(x: 2, y: -2)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .help(helpText)
+            .accessibilityLabel(icon.isEmpty ? "Pick an emoji" : "Emoji \(icon)\(isAuto ? ", suggested" : ""), change")
+            .popover(isPresented: $picking, arrowEdge: .bottom) {
+                IdeasEmojiPicker(selection: icon) { pick in
+                    icon = pick
+                    manual = true
+                    picking = false
+                }
+            }
+            if manual, let s = suggestion, s.emoji != icon {
+                Button {
+                    manual = false
+                    icon = s.emoji
+                } label: {
+                    Label("auto", systemImage: "arrow.counterclockwise").font(.caption2)
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .help("Use the suggestion from the title again (\(s.emoji))")
+            }
+        }
+        .animation(.smooth(duration: 0.2), value: isAuto)
+        .task(id: title) {
+            try? await Task.sleep(for: .milliseconds(400))
+            if Task.isCancelled { return }
+            let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let s: EmojiSuggester.Suggestion? = t.count < 3 ? nil : await EmojiSuggester.suggest(t)
+            if Task.isCancelled { return }
+            suggestion = s
+            if !manual { icon = s?.emoji ?? "" }
+        }
+    }
+
+    private var helpText: String {
+        if isAuto, let s = suggestion { return "Suggested from the title (\(s.engine.rawValue)). Click to choose your own." }
+        return "Pick an emoji for the card"
     }
 }

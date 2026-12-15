@@ -614,7 +614,7 @@ enum ContentTileMetric: String, CaseIterable, Identifiable {
             let ca = countable(a.platform), cb = countable(b.platform)
             if ca != cb { return ca }
             let va = value(a), vb = value(b)
-            return va != vb ? va > vb : a.platform < b.platform
+            return va != vb ? va > vb : Platform.before(a.platform, b.platform)
         }
     }
 }

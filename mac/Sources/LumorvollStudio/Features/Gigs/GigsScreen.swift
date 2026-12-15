@@ -39,10 +39,18 @@ struct GigsScreen: View {
             }
         }
         .sheet(item: $editTarget) { target in
-            GigsEditor(gig: target.gig, saving: store.saving) { draft in
-                let saved = await store.save(api: model.api, original: target.gig, draft: draft)
-                if let saved { selection = saved.id }
-                return saved != nil
+            if target.gig == nil {
+                GigsQuickAddSheet(known: store.items) { draft in
+                    let saved = await store.save(api: model.api, original: nil, draft: draft)
+                    if let saved { selection = saved.id }
+                    return saved != nil
+                }
+            } else {
+                GigsEditor(gig: target.gig, saving: store.saving) { draft in
+                    let saved = await store.save(api: model.api, original: target.gig, draft: draft)
+                    if let saved { selection = saved.id }
+                    return saved != nil
+                }
             }
         }
         .confirmationDialog("Delete this gig?", isPresented: $confirmDelete, titleVisibility: .visible) {

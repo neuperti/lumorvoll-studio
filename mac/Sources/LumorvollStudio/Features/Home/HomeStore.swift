@@ -102,7 +102,7 @@ enum HomeLogic {
         let total = serverTotal ?? open.count
         if total <= 0 { return nil }
         let counts = Dictionary(grouping: open, by: { $0.platform }).map { (platform: $0.key, count: $0.value.count) }
-        let sorted = counts.sorted { $0.count != $1.count ? $0.count > $1.count : $0.platform < $1.platform }
+        let sorted = counts.sorted { $0.count != $1.count ? $0.count > $1.count : Platform.before($0.platform, $1.platform) }
         return HomeCommentSummary(total: total, perPlatform: sorted)
     }
 
