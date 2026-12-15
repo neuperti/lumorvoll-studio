@@ -3,107 +3,6 @@ Building for production...
 [0/4] Write sources
 [1/4] Write swift-version-7974D3F7F03D5E95.txt
 [3/5] Compiling LumorvollStudio LumorvollStudioApp.swift
-/Users/runner/work/lumorvoll-studio/lumorvoll-studio/mac/Sources/LumorvollStudio/Core/Models.swift:75:29: error: ambiguous use of 'init'
- 73 |     var displayTitle: String {
- 74 |         let t = (title ?? "").split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
- 75 |         return t.map(String.init) ?? "(untitled)"
-    |                             `- error: ambiguous use of 'init'
- 76 |     }
- 77 | }
-
-Swift.String.init:3:21: note: found this candidate in module 'Swift'
-1 | struct String {
-2 | @available(*, deprecated, message: "Use a copy of the String argument")
-3 |   @inlinable public init(cString nullTerminatedUTF8: String)}
-  |                     `- note: found this candidate in module 'Swift'
-4 | 
-
-Swift.String.init:2:19: note: found this candidate in module 'Swift'
-1 | struct String {
-2 | @inlinable public init(stringLiteral value: String)}
-  |                   `- note: found this candidate in module 'Swift'
-3 | 
-
-Swift.String.init:2:19: note: found this candidate in module 'Swift'
-1 | struct String {
-2 | @inlinable public init<T>(_ value: T) where T : LosslessStringConvertible}
-  |                   `- note: found this candidate in module 'Swift'
-3 | 
-
-Swift.String.init:2:8: note: found this candidate in module 'Swift'
-1 | struct String {
-2 | public init<S>(_ other: S) where S : LosslessStringConvertible, S : Sequence, S.Element == Character}
-  |        `- note: found this candidate in module 'Swift'
-3 | 
-
-Swift.String.init:2:8: note: found this candidate in module 'Swift'
-1 | struct String {
-2 | public init<S>(_ characters: S) where S : Sequence, S.Element == Character}
-  |        `- note: found this candidate in module 'Swift'
-3 | 
-
-Swift.String.init:2:8: note: found this candidate in module 'Swift'
-1 | struct String {
-2 | public init<Subject>(describing instance: Subject)}
-  |        `- note: found this candidate in module 'Swift'
-3 | 
-
-Swift.String.init:2:19: note: found this candidate in module 'Swift'
-1 | struct String {
-2 | @inlinable public init<Subject>(describing instance: Subject) where Subject : CustomStringConvertible}
-  |                   `- note: found this candidate in module 'Swift'
-3 | 
-
-Swift.String.init:2:19: note: found this candidate in module 'Swift'
-1 | struct String {
-2 | @inlinable public init<Subject>(describing instance: Subject) where Subject : TextOutputStreamable}
-  |                   `- note: found this candidate in module 'Swift'
-3 | 
-
-Swift.String.init:2:19: note: found this candidate in module 'Swift'
-1 | struct String {
-2 | @inlinable public init<Subject>(describing instance: Subject) where Subject : CustomStringConvertible, Subject : TextOutputStreamable}
-  |                   `- note: found this candidate in module 'Swift'
-3 | 
-
-Swift.String.init:2:8: note: found this candidate in module 'Swift'
-1 | struct String {
-2 | public init<Subject>(reflecting subject: Subject)}
-  |        `- note: found this candidate in module 'Swift'
-3 | 
-
-System.String.init:3:21: note: found this candidate in module 'System'
-1 | struct String {
-2 | @available(*, deprecated, message: "Use a copy of the String argument")
-3 |   @inlinable public init(platformString: String)}
-  |                     `- note: found this candidate in module 'System'
-4 | 
-
-Foundation.String.init:6:10: note: found this candidate in module 'Foundation'
-4 |   @available(tvOS, deprecated: 18, message: "Use `init(contentsOfFile:encoding:)` instead")
-5 |   @available(watchOS, deprecated: 11, message: "Use `init(contentsOfFile:encoding:)` instead")
-6 |   public init(contentsOfFile path: __shared String) throws}
-  |          `- note: found this candidate in module 'Foundation'
-7 | 
-
-Swift.RangeReplaceableCollection.init:2:19: note: found this candidate in module 'Swift'
-1 | protocol RangeReplaceableCollection {
-2 | @inlinable public init<S>(_ elements: S) where S : Sequence, Self.Element == S.Element}
-  |                   `- note: found this candidate in module 'Swift'
-3 | 
-
-Swift.ExpressibleByExtendedGraphemeClusterLiteral.init:2:8: note: found this candidate in module 'Swift'
-1 | protocol ExpressibleByExtendedGraphemeClusterLiteral {
-2 | public init(unicodeScalarLiteral value: Self.ExtendedGraphemeClusterLiteralType)}
-  |        `- note: found this candidate in module 'Swift'
-3 | 
-
-Swift.ExpressibleByStringLiteral.init:2:8: note: found this candidate in module 'Swift'
-1 | protocol ExpressibleByStringLiteral {
-2 | public init(extendedGraphemeClusterLiteral value: Self.StringLiteralType)}
-  |        `- note: found this candidate in module 'Swift'
-3 | 
-
 /Users/runner/work/lumorvoll-studio/lumorvoll-studio/mac/Sources/LumorvollStudio/Features/Gigs/GigsSupport.swift:183:35: warning: 'CLGeocoder' was deprecated in macOS 26.0: Use MapKit [#DeprecatedDeclaration]
 181 |         if let hit = cache[key] { return hit }
 182 |         do {
@@ -121,3 +20,16 @@ Swift.ExpressibleByStringLiteral.init:2:8: note: found this candidate in module 
 185 |                 cache[key] = .found(c)
 
 [#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+[3/5] Write Objects.LinkFileList
+[4/5] Linking LumorvollStudio
+Build complete! (65.93s)
+==> actool (Liquid Glass icon + assets)
+/* com.apple.actool.compilation-results */
+/Users/runner/work/lumorvoll-studio/lumorvoll-studio/mac/build/Lumorvoll Studio.app/Contents/Resources/AppIcon.icns
+/Users/runner/work/lumorvoll-studio/lumorvoll-studio/mac/build/Lumorvoll Studio.app/Contents/Resources/Assets.car
+/Users/runner/work/lumorvoll-studio/lumorvoll-studio/mac/build/actool/partial.plist
+
+    actool ok
+==> codesign (ad-hoc)
+build/Lumorvoll Studio.app: replacing existing signature
+Built: build/Lumorvoll Studio.app
