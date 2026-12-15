@@ -133,6 +133,7 @@ struct GigsScreen: View {
             .padding(.horizontal, 10).padding(.vertical, 8)
             .frame(maxWidth: .infinity)
         }
+        .swipeFilters(GigsFilter.allCases, selection: filterBinding)
     }
 
     private var gigList: some View {

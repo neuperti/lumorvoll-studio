@@ -57,6 +57,7 @@ private struct PostsContent: View {
             }
             .scrollEdgeEffectStyle(.soft, for: .top)
         }
+        .swipeFilters(keys, selection: $filter)
     }
 
     private var controls: some View {

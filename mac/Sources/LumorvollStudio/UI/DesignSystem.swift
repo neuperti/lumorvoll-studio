@@ -156,6 +156,7 @@ struct GlassChips<T: Hashable>: View {
                 }
             }
         }
+        .swipeFilters(options, selection: $selection)
     }
 }
 
@@ -256,16 +257,73 @@ struct SkeletonList: View {
 
 // MARK: - Layout
 
-/// List on the left, detail on the right (resizable), the Mac way.
+/// List column on the left, detail on the right. The list column has one width shared by every section:
+/// it never changes on its own, the user drags the divider to resize it, and the width is remembered.
+/// (`listWidth` is ignored; kept so call sites still compile.)
 struct MasterDetail<ListContent: View, Detail: View>: View {
-    var listWidth: CGFloat = 360
+    var listWidth: CGFloat = 0
     @ViewBuilder var list: ListContent
     @ViewBuilder var detail: Detail
+
+    static var defaultWidth: Double { 440 }
+    static var minWidth: Double { 300 }
+    static var maxWidth: Double { 720 }
+    static var minDetail: Double { 420 }
+
+    @AppStorage("listColumnWidth") private var stored: Double = MasterDetail.defaultWidth
+    @State private var dragStart: Double?
+    @State private var live: Double?
+
     var body: some View {
-        HSplitView {
-            list.frame(minWidth: 280, idealWidth: listWidth, maxWidth: 520)
-            detail.frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
+        GeometryReader { geo in
+            let upper = max(Self.minWidth, min(Self.maxWidth, geo.size.width - Self.minDetail))
+            let w = min(max(live ?? stored, Self.minWidth), upper)
+            HStack(spacing: 0) {
+                list
+                    .frame(width: w)
+                    .frame(maxHeight: .infinity)
+                ColumnDivider { translation in
+                    if dragStart == nil { dragStart = w }
+                    live = min(max(dragStart! + translation, Self.minWidth), upper)
+                } onEnd: {
+                    if let live { stored = live.rounded() }
+                    live = nil; dragStart = nil
+                } onReset: {
+                    stored = Self.defaultWidth
+                }
+                .zIndex(1)
+                detail
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
+        .frame(minWidth: Self.minWidth + Self.minDetail)
+    }
+}
+
+/// A hairline between list and detail with a wider invisible handle: drag to resize, double-click to reset.
+private struct ColumnDivider: View {
+    let onDrag: (Double) -> Void
+    let onEnd: () -> Void
+    let onReset: () -> Void
+
+    var body: some View {
+        Rectangle()
+            .fill(.separator)
+            .frame(width: 1)
+            .frame(maxHeight: .infinity)
+            .overlay {
+                Color.clear
+                    .frame(width: 10)
+                    .contentShape(.rect)
+                    .pointerStyle(.columnResize)
+                    .gesture(
+                        DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                            .onChanged { onDrag($0.translation.width) }
+                            .onEnded { _ in onEnd() }
+                    )
+                    .onTapGesture(count: 2) { onReset() }
+                    .help("Drag to resize. Double-click to reset.")
+            }
     }
 }
 

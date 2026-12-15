@@ -96,6 +96,7 @@ struct ContentScreen: View {
         }
         .onDeleteCommand { hide(selection) }
         .safeAreaInset(edge: .top) { filterChips }
+        .swipeFilters(kindOptions, selection: $kind)
         .overlay { listPlaceholder }
         .overlay(alignment: .bottom) {
             if selection.count > 1 {
@@ -112,6 +113,12 @@ struct ContentScreen: View {
 
     private var kindCounts: [String: Int] {
         Dictionary(grouping: store.rows, by: { ContentKind.of($0.item.kind) }).mapValues(\.count)
+    }
+
+    /// Swipe order of the kind filter: all kinds first, then each kind present.
+    private var kindOptions: [String?] {
+        let counts = kindCounts
+        return [nil] + ContentKind.all.filter { (counts[$0] ?? 0) > 0 || kind == $0 }.map { Optional($0) }
     }
 
     /// Kind filter (tap again to show all) plus the single-platform chip, floating in Liquid Glass above the list.

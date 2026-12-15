@@ -164,6 +164,7 @@ struct FormatsScreen: View {
             }
             .padding(.vertical, 8)
         }
+        .swipeFilters(FormatsFilter.allCases, selection: filterBinding)
     }
 
     private var formatList: some View {

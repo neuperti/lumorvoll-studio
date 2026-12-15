@@ -11,7 +11,7 @@ struct IdeasScreen: View {
             if !store.hasKey && store.items.isEmpty {
                 ConnectServerView()
             } else {
-                MasterDetail(listWidth: 380) { listPane } detail: { detailPane }
+                MasterDetail { listPane } detail: { detailPane }
             }
         }
         .navigationTitle("Ideas")
@@ -64,6 +64,7 @@ struct IdeasScreen: View {
             .padding(.horizontal, 10).padding(.vertical, 8)
             listContent
         }
+        .swipeFilters(IdeasSection.allCases, selection: $store.section)
         .background { AmbientBackground() }
         .overlay(alignment: .bottom) {
             if store.selection.count > 1 {

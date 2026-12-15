@@ -106,7 +106,11 @@ struct CommentsScreen: View {
         .accessibilityLabel(key == "all" ? "All platforms" : Platform.name(key))
     }
 
-    @ViewBuilder private var listPane: some View {
+    private var listPane: some View {
+        listStack.swipeFilters(["all"] + store.platformsPresent, selection: platformBinding)
+    }
+
+    @ViewBuilder private var listStack: some View {
         VStack(spacing: 0) {
             filterBar
             if store.state == .loading && store.comments.isEmpty {
