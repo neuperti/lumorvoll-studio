@@ -1,0 +1,280 @@
+import SwiftUI
+
+// Shared building blocks. Liquid Glass rule of thumb (Apple HIG, macOS 26): glass belongs to the
+// navigation/control layer that floats above content (toolbars, sidebars, floating action bars, chips),
+// never to the content itself (lists, cards, charts). Content sits on calm surfaces; glass floats on top.
+
+// MARK: - Platform glyphs
+
+/// Brand glyph of a platform (template image from the asset catalog), tinted in the platform colour.
+struct PlatformGlyph: View {
+    let key: String
+    var size: CGFloat = 16
+    var tinted = true
+
+    var body: some View {
+        Group {
+            if Platform.hasGlyph(key) {
+                Image("glyph-\(key)").resizable().renderingMode(.template).scaledToFit()
+            } else {
+                Image(systemName: "circle.dashed").resizable().scaledToFit()
+            }
+        }
+        .frame(width: size, height: size)
+        .foregroundStyle(tinted ? Platform.color(key) : Color.primary)
+        .accessibilityLabel(Platform.name(key))
+    }
+}
+
+/// A row of platform glyphs.
+struct PlatformRow: View {
+    let keys: [String]
+    var size: CGFloat = 14
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(keys, id: \.self) { PlatformGlyph(key: $0, size: size) }
+        }
+    }
+}
+
+// MARK: - Surfaces
+
+/// A calm content card: no glass, just a soft filled rounded rectangle that adapts to light/dark.
+struct Card<Content: View>: View {
+    var padding: CGFloat = 16
+    @ViewBuilder var content: Content
+    var body: some View {
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.background.secondary, in: .rect(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.separator.opacity(0.6), lineWidth: 0.5))
+    }
+}
+
+/// A big number with a label, an optional change line and an SF Symbol.
+struct StatTile: View {
+    let label: String
+    let value: String
+    var detail: String? = nil
+    var symbol: String? = nil
+    var tint: Color = Brand.teal
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                if let symbol { Image(systemName: symbol).foregroundStyle(tint) }
+                Text(label).foregroundStyle(.secondary)
+            }
+            .font(.callout)
+            Text(value)
+                .font(.system(size: 30, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+            if let detail {
+                Text(detail).font(.caption).foregroundStyle(Brand.tealText)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.background.secondary, in: .rect(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.separator.opacity(0.6), lineWidth: 0.5))
+    }
+}
+
+/// Soft brand-coloured ambience behind a screen, so the floating glass above it has something to refract.
+/// Kept subtle so text contrast never suffers.
+struct AmbientBackground: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let a = scheme == .dark ? 0.30 : 0.16
+        MeshGradient(width: 3, height: 3, points: [
+            [0, 0], [0.5, 0], [1, 0],
+            [0, 0.5], [0.6, 0.45], [1, 0.5],
+            [0, 1], [0.5, 1], [1, 1]
+        ], colors: [
+            Brand.teal.opacity(a), .clear, Brand.pink.opacity(a * 0.7),
+            .clear, Brand.teal.opacity(a * 0.35), .clear,
+            Brand.deep.opacity(a * 0.6), .clear, Brand.teal.opacity(a * 0.5)
+        ])
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+}
+
+/// A large page header: title, subtitle and trailing accessory, on top of the ambience.
+struct PageHeader<Accessory: View>: View {
+    let title: String
+    var subtitle: String? = nil
+    @ViewBuilder var accessory: Accessory
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 28, weight: .bold, design: .rounded))
+                if let subtitle { Text(subtitle).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            accessory
+        }
+    }
+}
+
+extension PageHeader where Accessory == EmptyView {
+    init(title: String, subtitle: String? = nil) { self.init(title: title, subtitle: subtitle) { EmptyView() } }
+}
+
+// MARK: - Glass controls
+
+/// A floating Liquid Glass capsule of filter chips. Selected chip is tinted; chips morph between states.
+struct GlassChips<T: Hashable>: View {
+    let options: [T]
+    @Binding var selection: T
+    let label: (T) -> String
+    @Namespace private var ns
+
+    init(options: [T], selection: Binding<T>, label: @escaping (T) -> String) {
+        self.options = options
+        self._selection = selection
+        self.label = label
+    }
+
+    var body: some View {
+        GlassEffectContainer(spacing: 6) {
+            HStack(spacing: 6) {
+                ForEach(options, id: \.self) { opt in
+                    let on = opt == selection
+                    Button {
+                        withAnimation(.smooth(duration: 0.3)) { selection = opt }
+                    } label: {
+                        Text(label(opt))
+                            .font(.callout.weight(on ? .semibold : .regular))
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                    }
+                    .buttonStyle(.plain)
+                    .glassEffect(on ? .regular.tint(Brand.teal.opacity(0.55)) : .regular, in: .capsule)
+                    .glassEffectID(String(describing: opt), in: ns)
+                }
+            }
+        }
+    }
+}
+
+/// Floating action bar for multi-selection (like the Android app's Signal-style bar), in Liquid Glass.
+struct SelectionBar<Actions: View>: View {
+    let count: Int
+    let onClose: () -> Void
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        GlassEffectContainer(spacing: 10) {
+            HStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    Button(action: onClose) { Image(systemName: "xmark") }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear selection")
+                    Text("\(count) selected").font(.callout.weight(.semibold)).monospacedDigit()
+                }
+                .padding(.horizontal, 14).padding(.vertical, 9)
+                .glassEffect(.regular, in: .capsule)
+                HStack(spacing: 4) { actions }
+                    .padding(.horizontal, 8).padding(.vertical, 5)
+                    .glassEffect(.regular, in: .capsule)
+            }
+        }
+        .padding(.bottom, 18)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+}
+
+/// One icon+label action inside `SelectionBar`.
+struct BarAction: View {
+    let title: String
+    let symbol: String
+    var role: ButtonRole? = nil
+    let action: () -> Void
+    var body: some View {
+        Button(role: role, action: action) {
+            Label(title, systemImage: symbol).labelStyle(.titleAndIcon).padding(.horizontal, 8).padding(.vertical, 4)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(role == .destructive ? Color.red : Color.primary)
+    }
+}
+
+// MARK: - Loading / empty / error
+
+/// Common states of a screen's data.
+enum LoadState: Equatable {
+    case idle, loading, loaded, failed(String)
+}
+
+/// Shown instead of content when there is no key yet.
+struct ConnectServerView: View {
+    @Environment(\.openSettings) private var openSettings
+    var body: some View {
+        ContentUnavailableView {
+            Label("Connect your server", systemImage: "key.horizontal")
+        } description: {
+            Text("Paste the app key (stu_app_…) in Settings to load this from lumorvoll-studio.luca.science.")
+        } actions: {
+            Button("Open Settings") { openSettings() }.buttonStyle(.glassProminent)
+        }
+    }
+}
+
+/// A slim error banner with a retry button, floating in glass at the top of a screen.
+struct ErrorBanner: View {
+    let message: String
+    var retry: (() -> Void)? = nil
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Text(message).lineLimit(2)
+            Spacer(minLength: 8)
+            if let retry { Button("Retry", action: retry).buttonStyle(.glass) }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .glassEffect(.regular.tint(.orange.opacity(0.15)), in: .rect(cornerRadius: 14))
+        .padding(.horizontal, 16).padding(.top, 8)
+    }
+}
+
+/// Placeholder rows while loading.
+struct SkeletonList: View {
+    var rows = 8
+    var body: some View {
+        VStack(spacing: 10) {
+            ForEach(0..<rows, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: 12).fill(.quaternary).frame(height: 54)
+            }
+        }
+        .padding()
+        .redacted(reason: .placeholder)
+        .phaseAnimator([0.45, 1.0]) { v, phase in v.opacity(phase) } animation: { _ in .easeInOut(duration: 0.9) }
+    }
+}
+
+// MARK: - Layout
+
+/// List on the left, detail on the right (resizable), the Mac way.
+struct MasterDetail<ListContent: View, Detail: View>: View {
+    var listWidth: CGFloat = 360
+    @ViewBuilder var list: ListContent
+    @ViewBuilder var detail: Detail
+    var body: some View {
+        HSplitView {
+            list.frame(minWidth: 280, idealWidth: listWidth, maxWidth: 520)
+            detail.frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+// MARK: - Links
+
+extension View {
+    /// Opens a URL string in the default browser.
+    func openURLString(_ s: String?, with openURL: OpenURLAction) {
+        guard let s, let u = URL(string: s) else { return }
+        openURL(u)
+    }
+}

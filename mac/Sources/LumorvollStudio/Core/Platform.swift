@@ -1,0 +1,74 @@
+import SwiftUI
+import AppKit
+
+/// The platforms Luca posts on. Keys match the API's `platform` values.
+enum Platform {
+    static let order = ["instagram", "youtube", "linkedin", "mastodon", "pixelfed", "peertube", "dailymotion", "loops"]
+
+    static func name(_ key: String) -> String {
+        switch key {
+        case "youtube": return "YouTube"
+        case "instagram": return "Instagram"
+        case "linkedin": return "LinkedIn"
+        case "dailymotion": return "Dailymotion"
+        case "peertube": return "PeerTube"
+        case "pixelfed": return "Pixelfed"
+        case "mastodon": return "Mastodon"
+        case "loops": return "Loops"
+        default: return key.prefix(1).uppercased() + key.dropFirst()
+        }
+    }
+
+    static func color(_ key: String) -> Color {
+        switch key {
+        case "youtube": return Color(hex: 0xE53935)
+        case "instagram": return Color(hex: 0xC13584)
+        case "linkedin": return Color(hex: 0x0A66C2)
+        case "dailymotion": return Color(hex: 0x00A6A6)
+        case "peertube": return Color(hex: 0xF1680D)
+        case "loops": return Color(hex: 0x7E57C2)
+        case "pixelfed": return Color(hex: 0x2E7D32)
+        case "mastodon": return Color(hex: 0x6364FF)
+        default: return .gray
+        }
+    }
+
+    /// Whether the asset catalog has a brand glyph for this key (Simple Icons, CC0).
+    static func hasGlyph(_ key: String) -> Bool { NSImage(named: "glyph-\(key)") != nil }
+
+    /// Where a "Open in …" link goes for a post URL.
+    static func studioURL(_ key: String) -> URL? {
+        switch key {
+        case "youtube": return URL(string: "https://studio.youtube.com")
+        case "instagram": return URL(string: "https://www.instagram.com/lumorvoll/")
+        case "linkedin": return URL(string: "https://www.linkedin.com/in/me/recent-activity/all/")
+        default: return nil
+        }
+    }
+}
+
+extension Color {
+    init(hex: UInt32, opacity: Double = 1) {
+        self.init(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255,
+                  blue: Double(hex & 0xFF) / 255, opacity: opacity)
+    }
+}
+
+/// luca.science brand colours.
+enum Brand {
+    static let teal = Color(hex: 0x00C0B4)
+    static let deep = Color(hex: 0x123B3F)
+    static let pink = Color(hex: 0xFA7CE8)
+    static let mint = Color(hex: 0xE8F3F1)
+    /// Teal dark enough for text on light backgrounds (4.5:1).
+    static let tealText = Color(light: Color(hex: 0x00756E), dark: Color(hex: 0x3DDCD1))
+}
+
+extension Color {
+    /// A colour that differs between light and dark appearance.
+    init(light: Color, dark: Color) {
+        self.init(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .vibrantDark]) != nil ? NSColor(dark) : NSColor(light)
+        })
+    }
+}

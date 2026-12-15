@@ -1,0 +1,51 @@
+name: Mac app build
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["mac/**", ".github/workflows/mac-build.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC/Contents/Developer"; fi
+          xcodebuild -version; swift --version; sw_vers
+      - name: Build app
+        id: build
+        continue-on-error: true
+        run: |
+          cd mac
+          set -o pipefail
+          scripts/bundle.sh release 2>&1 | tee build.log
+      - name: Publish log and app to the ci-logs branch
+        if: always()
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          BR="${GITHUB_REF_NAME}"
+          mkdir -p /tmp/out
+          cp mac/build.log /tmp/out/build.log || echo "no log" > /tmp/out/build.log
+          echo "${{ steps.build.outcome }}" > /tmp/out/outcome.txt
+          echo "$SHA $BR $(date -u +%FT%TZ)" > /tmp/out/commit.txt
+          if [ -d "mac/build/Lumorvoll Studio.app" ]; then
+            (cd mac/build && ditto -c -k --keepParent "Lumorvoll Studio.app" /tmp/out/LumorvollStudio.zip)
+          fi
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git fetch origin ci-logs:ci-logs 2>/dev/null || true
+          if git show-ref --verify --quiet refs/heads/ci-logs; then git checkout ci-logs; else git checkout --orphan ci-logs; git rm -rf . >/dev/null; fi
+          rm -rf latest && mkdir -p latest && cp /tmp/out/* latest/
+          git add -A latest
+          git commit -m "CI $SHA ($BR): ${{ steps.build.outcome }}" || true
+          git push origin ci-logs
+      - name: Fail if the build failed
+        if: steps.build.outcome != 'success'
+        run: exit 1
