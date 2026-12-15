@@ -31,7 +31,7 @@ if xcrun actool Resources/Assets.xcassets Resources/AppIcon.icon \
     --output-format human-readable-text --notices --warnings --errors; then
   echo "    actool ok"
 else
-  echo "!!  actool with the .icon failed; compiling assets alone and using the flat fallback icon"
+  echo "!!  actool with the .icon failed; compiling assets alone and using the flat fallback icon (A3 "lu in the spotlight")"
   xcrun actool Resources/Assets.xcassets --compile "$APP/Contents/Resources" \
     --platform macosx --target-device mac --minimum-deployment-target 26.0 \
     --accent-color AccentColor --output-partial-info-plist build/actool/partial.plist
