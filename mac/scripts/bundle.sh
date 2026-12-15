@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds "Lumorvoll Studio.app" from the Swift package (needs Xcode 26 on macOS 26).
 # Usage: scripts/bundle.sh [debug|release]   (default release)
-# Output: build/Lumorvoll Studio.app  (ad-hoc signed)
+# Output: build/Lumorvoll Studio.app  (signed with "Lumorvoll Studio Local" if present, else ad hoc)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 CONFIG="${1:-release}"
@@ -47,6 +47,17 @@ if [ ! -f "$APP/Contents/Resources/AppIcon.icns" ]; then
   iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 fi
 
-echo "==> codesign (ad-hoc)"
-codesign --force --deep --sign - "$APP"
+# Signing identity: $SIGN_IDENTITY if set, else the local self-signed "Lumorvoll Studio Local" if it is in the
+# keychain (a stable identity, so the app's keychain item keeps working across rebuilds), else ad hoc.
+IDENTITY="${SIGN_IDENTITY:-}"
+if [ -z "$IDENTITY" ]; then
+  IDENTITY="$(security find-identity -p codesigning 2>/dev/null | awk '/"Lumorvoll Studio Local"/ { print $2; exit }')"
+fi
+if [ -n "$IDENTITY" ]; then
+  echo "==> codesign (identity $IDENTITY)"
+  codesign --force --deep --sign "$IDENTITY" "$APP"
+else
+  echo "==> codesign (ad-hoc: no \"Lumorvoll Studio Local\" identity found)"
+  codesign --force --deep --sign - "$APP"
+fi
 echo "Built: $APP"
