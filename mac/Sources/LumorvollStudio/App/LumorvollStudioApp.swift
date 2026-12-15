@@ -11,6 +11,8 @@ struct LumorvollStudioApp: App {
             RootView()
                 .environment(model)
                 .frame(minWidth: 980, minHeight: 620)
+                // Widget links (lumorvoll-studio://…) go to the open window instead of opening a new one.
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
         }
         .defaultSize(width: 1320, height: 840)
         .windowToolbarStyle(.unified)

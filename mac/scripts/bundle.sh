@@ -10,7 +10,9 @@ VERSION_FILE="Resources/version.txt"
 
 echo "==> swift build ($CONFIG)"
 swift build -c "$CONFIG" --arch arm64 -Xswiftc -continue-building-after-errors
-BIN="$(swift build -c "$CONFIG" --arch arm64 --show-bin-path)/LumorvollStudio"
+BINDIR="$(swift build -c "$CONFIG" --arch arm64 --show-bin-path)"
+BIN="$BINDIR/LumorvollStudio"
+APPEX="$APP/Contents/PlugIns/LumorvollWidgets.appex"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -37,6 +39,17 @@ else
     --accent-color AccentColor --output-partial-info-plist build/actool/partial.plist
 fi
 
+echo "==> widget extension (WidgetKit)"
+mkdir -p "$APPEX/Contents/MacOS" "$APPEX/Contents/Resources"
+cp "$BINDIR/LumorvollWidgets" "$APPEX/Contents/MacOS/LumorvollWidgets"
+cp Resources/Widgets-Info.plist "$APPEX/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")" "$APPEX/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")" "$APPEX/Contents/Info.plist"
+# Platform glyphs for the widgets.
+xcrun actool Resources/Assets.xcassets --compile "$APPEX/Contents/Resources" \
+  --platform macosx --target-device mac --minimum-deployment-target 26.0 \
+  --output-partial-info-plist build/actool/widgets-partial.plist >/dev/null
+
 if [ ! -f "$APP/Contents/Resources/AppIcon.icns" ]; then
   echo "==> iconutil fallback .icns"
   ICONSET=build/AppIcon.iconset; rm -rf "$ICONSET"; mkdir -p "$ICONSET"
@@ -62,9 +75,13 @@ if [ -z "$IDENTITY" ]; then
 fi
 if [ -n "$IDENTITY" ]; then
   echo "==> codesign (identity $IDENTITY)"
-  codesign --force --deep --sign "$IDENTITY" "$APP"
+  # Inside out: the extension (sandboxed, app group), then the app (app group). No provisioning profile:
+  # Team-ID-prefixed app groups need none on macOS.
+  codesign --force --sign "$IDENTITY" --entitlements Resources/Widgets.entitlements --options runtime "$APPEX"
+  codesign --force --sign "$IDENTITY" --entitlements Resources/App.entitlements "$APP"
 else
   echo "==> codesign (ad-hoc: no Apple Development or \"Lumorvoll Studio Local\" identity found)"
-  codesign --force --deep --sign - "$APP"
+  codesign --force --sign - --entitlements Resources/Widgets.entitlements "$APPEX"
+  codesign --force --sign - --entitlements Resources/App.entitlements "$APP"
 fi
 echo "Built: $APP"

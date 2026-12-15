@@ -45,6 +45,24 @@ struct RootView: View {
             }
         }
         .onChange(of: model.destination) { _, _ in markOnScreen() }
+        // Desktop widgets link here: lumorvoll-studio://<section>[/<id>].
+        .onOpenURL { url in openLink(url) }
+    }
+
+    private func openLink(_ url: URL) {
+        guard url.scheme == "lumorvoll-studio", let host = url.host(), let d = Destination(rawValue: host) else { return }
+        let id = Int(url.lastPathComponent)
+        switch d {
+        case .gigs: if let id { ScreenMemory.shared.values["gigs.selection"] = Optional(id) }
+        case .formats: if let id { ScreenMemory.shared.values["formats.selection"] = Set([id]) }
+        case .comments:
+            if let id {
+                let s = CommentsStore.shared
+                s.platform = nil; s.unansweredOnly = true; s.selection = [id]; s.focusReply = id
+            }
+        default: break
+        }
+        model.destination = d
     }
 
     private func refreshBadges() async {

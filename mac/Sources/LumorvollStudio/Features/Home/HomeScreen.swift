@@ -107,6 +107,10 @@ private struct HomeContent: View {
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .task(id: data.applyCandidates.map(\.id)) { await apply.update(data.applyCandidates, today: today) }
+        // Desktop widgets: refreshed with the data (written only when something changed).
+        .task(id: "\(Int(now.timeIntervalSince1970 / 60))|\(store.loaded)|\(apply.pick?.id ?? 0)|\(data.commentTotal)|\(model.overview?.platforms?.count ?? 0)") {
+            DesktopWidgetExport.export(data)
+        }
         .task(id: store.loaded) { await HomeWidgetSnapshots.runIfAsked(data: { self.data }, loaded: store.loaded, model: model) }
         .sheet(isPresented: $layout.showGallery) {
             HomeWidgetGallery(data: data, layout: layout).environment(model)
