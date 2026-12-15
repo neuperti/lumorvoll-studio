@@ -1,11 +1,24 @@
 ==> swift build (release)
 Building for production...
-[0/4] Write sources
-[1/4] Write swift-version-7974D3F7F03D5E95.txt
-[3/5] Compiling LumorvollStudio LumorvollStudioApp.swift
-[3/5] Write Objects.LinkFileList
-[4/5] Linking LumorvollStudio
-Build complete! (52.77s)
+[0/8] Write sources
+[3/8] Write swift-version-7974D3F7F03D5E95.txt
+[5/9] Compiling StudioWidgetShared StudioWidgetSnapshot.swift
+[6/11] Compiling LumorvollWidgets LumorvollWidgets.swift
+[6/11] Write Objects.LinkFileList
+[7/11] Linking LumorvollWidgets
+[9/11] Compiling LumorvollStudio Appearance.swift
+/Users/runner/work/lumorvoll-studio/lumorvoll-studio/mac/Sources/LumorvollStudio/Features/Comments/CommentsDetail.swift:69:65: warning: '+' was deprecated in macOS 26.0: Use string interpolation on `Text` instead: `Text("Hello \(name)")` [#DeprecatedDeclaration]
+ 67 |                     HStack(spacing: 6) {
+ 68 |                         Image(systemName: "text.bubble").foregroundStyle(.secondary)
+ 69 |                         Text("on ").foregroundStyle(.secondary) + Text(title).foregroundStyle(Brand.tealText)
+    |                                                                 `- warning: '+' was deprecated in macOS 26.0: Use string interpolation on `Text` instead: `Text("Hello \(name)")` [#DeprecatedDeclaration]
+ 70 |                         if (comment.postUrl ?? "").isEmpty == false {
+ 71 |                             Image(systemName: "arrow.up.right").font(.caption2).foregroundStyle(.tertiary)
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+[9/11] Write Objects.LinkFileList
+[10/11] Linking LumorvollStudio
+Build complete! (127.02s)
 ==> actool (Liquid Glass icon + assets)
 /* com.apple.actool.compilation-results */
 /Users/runner/work/lumorvoll-studio/lumorvoll-studio/mac/build/Lumorvoll Studio.app/Contents/Resources/AppIcon.icns
@@ -13,6 +26,8 @@ Build complete! (52.77s)
 /Users/runner/work/lumorvoll-studio/lumorvoll-studio/mac/build/actool/partial.plist
 
     actool ok
-==> codesign (ad-hoc)
+==> widget extension (WidgetKit)
+==> codesign (ad-hoc: no Apple Development or "Lumorvoll Studio Local" identity found)
+build/Lumorvoll Studio.app/Contents/PlugIns/LumorvollWidgets.appex: replacing existing signature
 build/Lumorvoll Studio.app: replacing existing signature
 Built: build/Lumorvoll Studio.app
