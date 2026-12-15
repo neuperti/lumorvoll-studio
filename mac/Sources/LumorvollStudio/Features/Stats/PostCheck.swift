@@ -83,6 +83,24 @@ enum PostCheck {
             return .confirmed
         }
 
+        // 6b. Mastodon boosts the same day's Pixelfed / PeerTube post: find the post each of those plan rows
+        //     stands for (title match, else that day's only post there) and look for a Mastodon post of the
+        //     same content in the window. Not "any boost in the window": that would hide real missed boosts.
+        if pf == "mastodon" {
+            var sourceIds = Set<Int>()
+            for p in plan.map(effective) where p.day == e.day {
+                let sp = platform(p)
+                guard sp == "pixelfed" || sp == "peertube" else { continue }
+                let there = posts.filter { $0.platform == sp && PostMatch.berlinDay($0.publishedAt) == e.day }
+                let match = there.first { titlesMatch($0.title, p.title) } ?? (there.count == 1 ? there.first : nil)
+                if let id = match?.contentId { sourceIds.insert(id) }
+            }
+            if !sourceIds.isEmpty,
+               inWindow.contains(where: { $0.platform == "mastodon" && $0.contentId.map(sourceIds.contains) == true }) {
+                return .confirmed
+            }
+        }
+
         // 7. Not found: wait until the deadline, then it's missing.
 
         let deadline: Date
