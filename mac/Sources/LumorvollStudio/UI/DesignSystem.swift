@@ -265,7 +265,7 @@ struct MasterDetail<ListContent: View, Detail: View>: View {
     @ViewBuilder var list: ListContent
     @ViewBuilder var detail: Detail
 
-    static var defaultWidth: Double { 440 }
+    static var defaultWidth: Double { 480 }
     static var minWidth: Double { 300 }
     static var maxWidth: Double { 720 }
     static var minDetail: Double { 420 }
