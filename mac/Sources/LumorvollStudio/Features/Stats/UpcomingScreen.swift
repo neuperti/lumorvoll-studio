@@ -5,14 +5,16 @@ struct UpcomingScreen: View {
     @State private var showEarlier = false
 
     var body: some View {
-        DashScaffold(title: "Upcoming") { d in
-            UpcomingContent(d: d, hideDone: hideDone, showEarlier: $showEarlier)
+        TimelineView(.everyMinute) { ctx in
+            DashScaffold(title: "Upcoming") { d in
+                UpcomingContent(d: d, hideDone: hideDone, showEarlier: $showEarlier, now: ctx.date)
+            }
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Toggle(isOn: $hideDone) { Label("Hide done", systemImage: "checkmark.circle") }
                     .toggleStyle(.button)
-                    .help("Hide posts already done")
+                    .help("Hide posts already uploaded")
             }
         }
     }
@@ -29,9 +31,28 @@ private struct UpcomingContent: View {
     let hideDone: Bool
     @Binding var showEarlier: Bool
 
-    private var todayString: String {
-        if let t = d.today, t.count >= 10 { return String(t.prefix(10)) }
-        return ISODate.dayString(Date())
+    /// The real current day and time in Berlin (stats.json's `today` is when the file was written, so it can be yesterday).
+    private var todayString: String { ISODate.dayString(now) }
+    private var nowTime: String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "Europe/Berlin")
+        f.dateFormat = "HH:mm"
+        return f.string(from: now)
+    }
+    let now: Date
+
+    /// Uploaded: marked done, an earlier day, or today with its slot already passed.
+    private func isPast(_ u: DashUpcoming) -> Bool {
+        if u.done { return true }
+        if u.day < todayString { return true }
+        if u.day == todayString, let t = u.time, !t.isEmpty { return t <= nowTime }
+        return false
+    }
+
+    /// The next slot still to come today (highlighted as "Next").
+    private var nextToday: DashUpcoming? {
+        sorted.first { $0.day == todayString && !isPast($0) }
     }
 
     private var tomorrowString: String {
@@ -41,7 +62,7 @@ private struct UpcomingContent: View {
 
     private var sorted: [DashUpcoming] {
         d.upcoming
-            .filter { !(hideDone && $0.done) }
+            .filter { !(hideDone && ($0.done || ($0.day == todayString && isPast($0)))) }
             .sorted { ($0.day, $0.time ?? "") < ($1.day, $1.time ?? "") }
     }
 
@@ -71,8 +92,19 @@ private struct UpcomingContent: View {
                         .padding(.top, 60)
                 }
                 ForEach(groups(future)) { g in
-                    Text(heading(g.day)).font(.title3.weight(.semibold)).padding(.top, 10)
-                    ForEach(g.items) { u in UpcomingRow(u: u, showDate: false) }
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(heading(g.day)).font(.title3.weight(.semibold))
+                        if g.day == todayString {
+                            let left = g.items.filter { !isPast($0) }.count
+                            Text(left == 0 ? "all posted" : "\(left) still to come")
+                                .font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.top, 10)
+                    ForEach(g.items) { u in
+                        UpcomingRow(u: u, showDate: false, posted: isPast(u), isNext: u.id == nextToday?.id,
+                                    isToday: g.day == todayString)
+                    }
                 }
                 if !past.isEmpty { earlier(past) }
             }
@@ -98,7 +130,7 @@ private struct UpcomingContent: View {
         .buttonStyle(.plain)
         .padding(.top, 14)
         if showEarlier {
-            ForEach(Array(past.reversed())) { u in UpcomingRow(u: u, showDate: true) }
+            ForEach(Array(past.reversed())) { u in UpcomingRow(u: u, showDate: true, posted: true, isNext: false, isToday: false) }
         }
     }
 }
@@ -106,6 +138,11 @@ private struct UpcomingContent: View {
 private struct UpcomingRow: View {
     let u: DashUpcoming
     let showDate: Bool
+    /// Already uploaded (done, or its slot has passed).
+    let posted: Bool
+    /// The next slot still to come today.
+    let isNext: Bool
+    let isToday: Bool
 
     private var detail: String {
         var parts: [String] = []
@@ -119,19 +156,36 @@ private struct UpcomingRow: View {
         HStack(spacing: 12) {
             Text(u.time ?? "–")
                 .font(.system(.callout, design: .rounded, weight: .semibold)).monospacedDigit()
+                .foregroundStyle(isNext ? Brand.tealText : Color.primary)
                 .frame(width: 48, alignment: .leading)
             PlatformGlyph(key: u.platform, size: 22)
+                .saturation(posted ? 0 : 1)
             VStack(alignment: .leading, spacing: 2) {
-                Text(u.firstLine).lineLimit(2).strikethrough(u.done, color: .secondary)
+                Text(u.firstLine).lineLimit(2)
                 Text(detail).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            if u.done {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(DashStyle.deltaColor(1))
-                    .accessibilityLabel("Done")
+            if posted {
+                Label(u.done ? "Done" : "Posted", systemImage: "checkmark.circle.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            } else if isNext {
+                Text("Next")
+                    .font(.caption.weight(.bold))
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Brand.teal.opacity(0.22), in: .capsule)
+                    .foregroundStyle(Brand.tealText)
+            } else if isToday {
+                Text("Today")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Brand.tealText)
             }
         }
-        .dashRow(dimmed: u.done)
+        .dashRow(dimmed: posted)
+        .overlay(alignment: .leading) {
+            if isNext {
+                Capsule().fill(Brand.teal).frame(width: 3).padding(.vertical, 6).offset(x: -8)
+            }
+        }
     }
 }
