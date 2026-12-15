@@ -102,7 +102,7 @@ private struct HomeContent: View {
         d.applyCandidates = ApplySuggester.candidates(store.formats, today: today)
         d.applyPick = apply.pick
         d.deadlines = HomeLogic.deadlines(store.formats, today: today)
-        d.analyst = dash?.analyst.first
+        d.analyst = model.analyst(fallback: dash?.analyst ?? []).first
         d.top = HomeLogic.topContent(store.topRows, now: now, n: 5)
         d.pinned = HomeLogic.pinnedIdeas(store.ideas)
         d.ideaCounts = Dictionary(grouping: store.ideas, by: IdeaStage.of).mapValues(\.count)

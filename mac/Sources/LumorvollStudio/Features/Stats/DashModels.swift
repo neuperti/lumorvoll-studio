@@ -166,13 +166,16 @@ struct DashAnalyst: Decodable, Hashable, Identifiable, Sendable {
     var shows: [String] = []
     var lessons: [String] = []
     var decisions: [String] = []
+    /// The week's whole Analyst file (server /v1/analyst/{week}, or ?markdown=1).
+    var markdown: String?
     var id: String { week }
 
-    private enum CodingKeys: String, CodingKey { case week, title, summary, shows, lessons, decisions }
+    private enum CodingKeys: String, CodingKey { case week, title, summary, shows, lessons, decisions, markdown }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         week = c.dStr(.week) ?? ""; title = c.dStr(.title); summary = c.dStr(.summary)
         shows = c.dList(String.self, .shows); lessons = c.dList(String.self, .lessons); decisions = c.dList(String.self, .decisions)
+        markdown = c.dStr(.markdown)
     }
 }
 

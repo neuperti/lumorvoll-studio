@@ -1,4 +1,5 @@
 import SwiftUI
+import OSLog
 import Observation
 
 /// Sidebar destinations.
@@ -69,6 +70,9 @@ final class AppModel {
 
     var overview: Overview?
     var overviewError: String?
+    /// The Analyst weeks from the server (update 30). nil: not loaded or the server doesn't offer them yet;
+    /// then stats.json's "analyst" field is used.
+    var analystWeeks: [DashAnalyst]?
     /// Bumped by ⌘R; screens reload when it changes (`.task(id: model.refreshTick)`).
     var refreshTick = 0
 
@@ -95,6 +99,26 @@ final class AppModel {
     func refresh() { refreshTick += 1 }
 
     var unanswered: Int { overview?.unansweredComments ?? 0 }
+
+    /// Server Analyst weeks when there are any, else the ones from stats.json.
+    func analyst(fallback: [DashAnalyst]) -> [DashAnalyst] {
+        if let a = analystWeeks, !a.isEmpty { return a }
+        return fallback
+    }
+
+    func loadAnalyst() async {
+        guard let api else { analystWeeks = nil; return }
+        let log = Logger(subsystem: "science.luca.lumorvoll-studio", category: "analyst")
+        do {
+            analystWeeks = try await api.analyst(limit: 8)
+            log.notice("analyst: \(self.analystWeeks?.count ?? 0, privacy: .public) weeks from the server")
+        } catch let e as APIError where e.status == 404 {
+            analystWeeks = nil   // server without update 30
+            log.notice("analyst: not on this server yet (404)")
+        } catch {
+            log.notice("analyst: load failed: \(error.localizedDescription, privacy: .public)")   // keep what we have
+        }
+    }
 
     func loadOverview() async {
         guard let api else { overview = nil; return }

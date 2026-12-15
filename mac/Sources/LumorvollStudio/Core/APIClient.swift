@@ -97,6 +97,8 @@ struct APIClient: Sendable {
     }
 }
 
+struct AnalystList: Decodable, Sendable { var items: [DashAnalyst] = [] }
+
 /// Health answer (no key needed).
 struct Health: Decodable, Sendable { var ok: Bool?; var version: String?; var db: Bool? }
 
@@ -104,6 +106,13 @@ extension APIClient {
     // MARK: Health / overview
     func health() async throws -> Health { try await call("GET", "/health") }
     func overview() async throws -> Overview { try await call("GET", "/overview") }
+    /// The Analyst's weekly summaries, newest week first (update 30); [] before the first push.
+    func analyst(limit: Int = 8) async throws -> [DashAnalyst] {
+        let r: AnalystList = try await call("GET", "/analyst", query: [("limit", String(limit))])
+        return r.items
+    }
+    /// One week (e.g. "2026-W50") with its whole markdown file.
+    func analystWeek(_ week: String) async throws -> DashAnalyst { try await call("GET", "/analyst/\(week)") }
     /// Gains per day or hour from the server's own readings (update 22); days 1–120.
     func overviewSeries(bucket: String, days: Int) async throws -> OverviewSeries {
         try await call("GET", "/overview/series", query: [("bucket", bucket), ("days", String(days))])

@@ -31,6 +31,7 @@ struct RootView: View {
         }
         .task(id: model.refreshTick) {
             await model.loadOverview()
+            await model.loadAnalyst()
             await refreshBadges()
             // Load comments in the background so the Comments screen opens with them already there.
             await CommentsStore.shared.load(api: model.api)
@@ -40,6 +41,7 @@ struct RootView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(300))
                 await model.loadOverview()
+                await model.loadAnalyst()
                 await refreshBadges()
                 await CommentsStore.shared.load(api: model.api)
             }
