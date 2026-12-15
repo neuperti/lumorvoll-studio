@@ -336,6 +336,7 @@ struct ContentDetailView: View {
                 if let d = data {
                     hero(d)
                     tiles(d)
+                    ContentMatchesSection(detail: d, store: store, range: range)
                     chartCard(d)
                     platformSections(d)
                 } else if let e = store.detailError {

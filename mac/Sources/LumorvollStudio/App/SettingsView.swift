@@ -68,7 +68,7 @@ private struct NextcloudSettings: View {
                 TextField("Stats share link", text: $model.shareLink, prompt: Text(AppModel.defaultShare))
                 TextField("History link (optional)", text: $model.historyLink, prompt: Text("live.json in the same share"))
             } footer: {
-                Text("Overview, Upcoming, Posts and Links read stats.json from this public Nextcloud share. History reads live.json when no server key is set.")
+                Text("Home, Overview, Upcoming and Posts read stats.json from this public Nextcloud share. History reads live.json when no server key is set.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

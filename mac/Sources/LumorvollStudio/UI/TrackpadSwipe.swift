@@ -9,7 +9,7 @@ let swipeLog = Logger(subsystem: "science.luca.lumorvoll-studio", category: "swi
 //
 // Each trackpad gesture is locked to one direction after the first few points of movement: mostly sideways
 // (anything flatter than ~48°) becomes a filter swipe, anything steeper stays a normal scroll. While a gesture
-// is locked sideways, its scroll deltas are zeroed before they reach the list (so the list does not scroll
+// is locked sideways, its scroll events are swallowed before they reach the list (so the list does not scroll
 // up or down at the same time), and the content follows the fingers. On release it either moves on to the
 // next filter (far enough or fast enough) or springs back.
 //
@@ -70,7 +70,7 @@ private final class SwipeCenter {
         if !e.momentumPhase.isEmpty {
             guard swallowMomentum else { return e }
             if e.momentumPhase.contains(.ended) || e.momentumPhase.contains(.cancelled) { swallowMomentum = false }
-            return zeroed(e)
+            return nil
         }
 
         if e.phase.contains(.mayBegin) || e.phase.contains(.began) {
@@ -90,7 +90,7 @@ private final class SwipeCenter {
             swipeLog.notice("end dx=\(self.dx, privacy: .public) v=\(v, privacy: .public) target=\(self.target != nil, privacy: .public)")
             target?.end(dx: dx, velocity: v)
             swallowMomentum = true
-            return zeroed(e)
+            return e   // lets the list below close its (empty) gesture
         }
 
         guard e.phase.contains(.changed), let t = target else { return e }
@@ -109,15 +109,16 @@ private final class SwipeCenter {
             swipeLog.notice("decide dx=\(self.dx, privacy: .public) dy=\(self.dy, privacy: .public) pager=\(t.isPager, privacy: .public)")
             if abs(dx) > abs(dy) * ratio {
                 lock = .horizontal
+                stopSidewaysBounce(at: e)
                 t.begin()
                 t.change(dx: dx)
-                return zeroed(e)
+                return nil
             }
             lock = .vertical
             return e
         case .horizontal:
             t.change(dx: dx)
-            return zeroed(e)
+            return nil   // swallowed: the list must not scroll or bounce while the page follows the fingers
         }
     }
 
@@ -127,16 +128,20 @@ private final class SwipeCenter {
         return (last.dx - first.dx) / CGFloat(last.t - first.t)
     }
 
-    /// The same event with no movement, so views below keep a consistent gesture but do not scroll.
-    private func zeroed(_ e: NSEvent) -> NSEvent? {
-        guard let c = e.cgEvent?.copy() else { return nil }
-        for f: CGEventField in [.scrollWheelEventDeltaAxis1, .scrollWheelEventDeltaAxis2,
-                                .scrollWheelEventPointDeltaAxis1, .scrollWheelEventPointDeltaAxis2] {
-            c.setIntegerValueField(f, value: 0)
+    /// Lists have no sideways content, but their scroll view still rubber-bands sideways; switch that off
+    /// for the scroll view under the pointer.
+    private func stopSidewaysBounce(at e: NSEvent) {
+        guard let root = e.window?.contentView else { return }
+        var v = root.hitTest(root.convert(e.locationInWindow, from: nil))
+        while let cur = v {
+            if let sv = cur as? NSScrollView {
+                if sv.documentView.map({ $0.frame.width <= sv.contentSize.width + 1 }) ?? true {
+                    sv.horizontalScrollElasticity = .none
+                }
+                return
+            }
+            v = cur.superview
         }
-        c.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: 0)
-        c.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: 0)
-        return NSEvent(cgEvent: c)
     }
 
     /// The area under the event's pointer: the smallest pager if any, else the smallest chip row.

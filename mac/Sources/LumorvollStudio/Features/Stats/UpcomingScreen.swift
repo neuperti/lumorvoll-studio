@@ -101,9 +101,12 @@ private struct UpcomingContent: View {
                         }
                     }
                     .padding(.top, 10)
+                    let anyPostedToday = g.day == todayString && g.items.contains { isPast($0) }
                     ForEach(g.items) { u in
-                        UpcomingRow(u: u, showDate: false, posted: isPast(u), isNext: u.id == nextToday?.id,
-                                    isToday: g.day == todayString)
+                        let isNext = u.id == nextToday?.id
+                        if isNext && anyPostedToday { NowDivider() }
+                        UpcomingRow(u: u, showDate: false, posted: isPast(u), isNext: isNext,
+                                    isToday: g.day == todayString, now: now)
                     }
                 }
                 if !past.isEmpty { earlier(past) }
@@ -130,7 +133,7 @@ private struct UpcomingContent: View {
         .buttonStyle(.plain)
         .padding(.top, 14)
         if showEarlier {
-            ForEach(Array(past.reversed())) { u in UpcomingRow(u: u, showDate: true, posted: true, isNext: false, isToday: false) }
+            ForEach(Array(past.reversed())) { u in UpcomingRow(u: u, showDate: true, posted: true, isNext: false, isToday: false, now: now) }
         }
     }
 }
@@ -143,6 +146,13 @@ private struct UpcomingRow: View {
     /// The next slot still to come today.
     let isNext: Bool
     let isToday: Bool
+    let now: Date
+
+    /// "in 2 h 15 min" for a slot still to come today.
+    private var until: String {
+        guard isToday, !posted, let at = HomeLogic.instant(u) else { return "" }
+        return HomeLogic.untilText(at, now: now)
+    }
 
     private var detail: String {
         var parts: [String] = []
@@ -170,14 +180,17 @@ private struct UpcomingRow: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             } else if isNext {
+                if !until.isEmpty {
+                    Text(until).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Brand.tealText)
+                }
                 Text("Next")
                     .font(.caption.weight(.bold))
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(Brand.teal.opacity(0.22), in: .capsule)
                     .foregroundStyle(Brand.tealText)
             } else if isToday {
-                Text("Today")
-                    .font(.caption.weight(.semibold))
+                Text(until.isEmpty ? "Today" : until)
+                    .font(.caption.weight(.semibold)).monospacedDigit()
                     .foregroundStyle(Brand.tealText)
             }
         }
@@ -187,5 +200,17 @@ private struct UpcomingRow: View {
                 Capsule().fill(Brand.teal).frame(width: 3).padding(.vertical, 6).offset(x: -8)
             }
         }
+    }
+}
+
+/// Marks where "now" falls in today's list: a teal label and a 1 pt teal line.
+private struct NowDivider: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("now").font(.caption.weight(.bold)).foregroundStyle(Brand.tealText)
+            Rectangle().fill(Brand.teal).frame(height: 1)
+        }
+        .padding(.vertical, 2)
+        .accessibilityLabel("Now")
     }
 }

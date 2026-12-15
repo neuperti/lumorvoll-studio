@@ -8,6 +8,7 @@ struct RootView: View {
         @Bindable var model = model
         NavigationSplitView {
             List(selection: $model.destination) {
+                ForEach(Destination.main) { row($0) }
                 Section("Stats") {
                     ForEach(Destination.stats) { row($0) }
                 }
@@ -25,7 +26,7 @@ struct RootView: View {
             .safeAreaInset(edge: .bottom) { ServerStatus().padding(10) }
         } detail: {
             NavigationStack {
-                screen(for: model.destination ?? .content)
+                screen(for: model.destination ?? .home)
                     .id(model.destination)
             }
         }
@@ -48,12 +49,12 @@ struct RootView: View {
     @ViewBuilder
     private func screen(for d: Destination) -> some View {
         switch d {
+        case .home: HomeScreen()
         case .content: ContentScreen()
         case .overview: OverviewScreen()
         case .upcoming: UpcomingScreen()
         case .history: HistoryScreen()
         case .posts: PostsScreen()
-        case .links: LinksScreen()
         case .comments: CommentsScreen()
         case .ideas: IdeasScreen()
         case .gigs: GigsScreen()

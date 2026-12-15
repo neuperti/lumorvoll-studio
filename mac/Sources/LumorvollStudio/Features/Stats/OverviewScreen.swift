@@ -33,6 +33,7 @@ private struct OverviewContent: View {
                     Text("Totals across platforms, change vs previous week").font(.callout).foregroundStyle(.secondary)
                 }
                 kpiGrid
+                if !d.analyst.isEmpty { DashAnalystCard(analyst: d.analyst) }
                 DashChartCard(d: d, metric: $metric, log: $log)
                 Text("Platforms").font(.title2.weight(.semibold)).padding(.top, 4)
                 ForEach(d.platformKeys, id: \.self) { k in

@@ -3,7 +3,8 @@ import Observation
 
 /// Sidebar destinations.
 enum Destination: String, Hashable, CaseIterable, Identifiable {
-    case content, overview, upcoming, history, posts, links
+    case home
+    case content, overview, upcoming, history, posts
     case comments, ideas
     case gigs, formats
 
@@ -11,12 +12,12 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .home: return "Home"
         case .content: return "Content"
         case .overview: return "Overview"
         case .upcoming: return "Upcoming"
         case .history: return "History"
         case .posts: return "Posts"
-        case .links: return "Links"
         case .comments: return "Comments"
         case .ideas: return "Ideas"
         case .gigs: return "Gigs"
@@ -26,12 +27,12 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .home: return "house"
         case .content: return "square.grid.2x2"
         case .overview: return "gauge.with.dots.needle.67percent"
         case .upcoming: return "calendar.badge.clock"
         case .history: return "chart.xyaxis.line"
         case .posts: return "list.bullet.rectangle"
-        case .links: return "link"
         case .comments: return "bubble.left.and.text.bubble.right"
         case .ideas: return "lightbulb"
         case .gigs: return "music.mic"
@@ -39,7 +40,8 @@ enum Destination: String, Hashable, CaseIterable, Identifiable {
         }
     }
 
-    static let stats: [Destination] = [.content, .overview, .upcoming, .history, .posts, .links]
+    static let main: [Destination] = [.home]
+    static let stats: [Destination] = [.content, .overview, .upcoming, .history, .posts]
     static let inbox: [Destination] = [.comments, .ideas]
     static let stage: [Destination] = [.gigs, .formats]
 }
@@ -51,7 +53,7 @@ final class AppModel {
     static let defaultServer = "https://lumorvoll-studio.luca.science"
     static let defaultShare = "https://nx27839.your-storageshare.de/s/w8xsiYfnbcaycoe"
 
-    var destination: Destination? = .content
+    var destination: Destination? = .home
 
     var server: String { didSet { UserDefaults.standard.set(server, forKey: "server") } }
     var shareLink: String { didSet { UserDefaults.standard.set(shareLink, forKey: "shareLink") } }
