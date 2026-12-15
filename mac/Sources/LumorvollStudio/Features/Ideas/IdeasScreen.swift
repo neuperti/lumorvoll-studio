@@ -38,8 +38,11 @@ struct IdeasScreen: View {
         }
         .task(id: model.refreshTick) {
             store.onVisit()
+            NewBadges.shared.markIdeasSeen(store.items)
             await store.load(api: model.api)
+            NewBadges.shared.markIdeasSeen(store.items)
         }
+        .onChange(of: store.items) { _, items in NewBadges.shared.markIdeasSeen(items) }
         .onChange(of: store.section) { _, _ in
             let ids = Set(store.visible.map(\.id))
             store.selection = store.selection.intersection(ids)

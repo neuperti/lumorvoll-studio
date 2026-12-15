@@ -3,6 +3,7 @@ import SwiftUI
 /// Sidebar (Liquid Glass, provided by NavigationSplitView on macOS 26) plus the selected screen.
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    private let badges = NewBadges.shared
 
     var body: some View {
         @Bindable var model = model
@@ -14,7 +15,11 @@ struct RootView: View {
                 }
                 Section("Inbox") {
                     ForEach(Destination.inbox) { d in
-                        row(d).badge(d == .comments ? model.unanswered : 0)
+                        if d == .comments {
+                            row(d).badge(model.unanswered)
+                        } else {
+                            row(d)
+                        }
                     }
                 }
                 Section("Stage") {
@@ -32,18 +37,52 @@ struct RootView: View {
         }
         .task(id: model.refreshTick) {
             await model.loadOverview()
+            await refreshBadges()
         }
         .task {
-            // Keep the sidebar badge fresh.
+            // Keep the sidebar badges fresh.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(300))
                 await model.loadOverview()
+                await refreshBadges()
             }
+        }
+        .onChange(of: model.destination) { _, _ in markOnScreen() }
+    }
+
+    private func refreshBadges() async {
+        await badges.refresh(api: model.api)
+        markOnScreen()
+    }
+
+    /// What is on screen counts as seen, also when new items arrive while it is open.
+    private func markOnScreen() {
+        switch model.destination {
+        case .ideas: badges.markIdeasSeen()
+        case .formats: badges.markFormatsSeen()
+        default: break
+        }
+    }
+
+    /// Blue count of new, not yet looked-at items (ideas, formats); comments keep the system badge.
+    private func newCount(_ d: Destination) -> Int {
+        switch d {
+        case .ideas: return badges.newIdeas
+        case .formats: return badges.newFormats
+        default: return 0
         }
     }
 
     private func row(_ d: Destination) -> some View {
-        Label(d.title, systemImage: d.symbol).tag(d)
+        let n = newCount(d)
+        return HStack {
+            Label(d.title, systemImage: d.symbol)
+            if n > 0 {
+                Spacer(minLength: 4)
+                BlueCountBadge(count: n)
+            }
+        }
+        .tag(d)
     }
 
     @ViewBuilder

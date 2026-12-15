@@ -117,7 +117,12 @@ struct FormatsScreen: View {
                 }
             }
         }
-        .task(id: model.refreshTick) { await store.load(api: model.api) }
+        .task(id: model.refreshTick) {
+            NewBadges.shared.markFormatsSeen(store.items)
+            await store.load(api: model.api)
+            NewBadges.shared.markFormatsSeen(store.items)
+        }
+        .onChange(of: store.items) { _, items in NewBadges.shared.markFormatsSeen(items) }
     }
 
     private var queryBinding: Binding<String> {
