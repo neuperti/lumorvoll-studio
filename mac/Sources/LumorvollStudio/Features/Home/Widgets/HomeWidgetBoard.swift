@@ -136,8 +136,6 @@ private struct HomeWidgetTile: View {
             .opacity(layout.dragging == item.id ? 0.4 : 1)
             // Wiggle from the clock, not from a repeating animation: the same pace with or without glass,
             // however often the widget is redrawn or the glass setting changes.
-            // One flattened layer turns as a whole, so the glass doesn't re-shape itself every frame.
-            .compositingGroup()
             .modifier(HomeWiggle(active: layout.editing && !reduceMotion, seed: item.id))
             .onDrag {
                 layout.dragging = item.id
@@ -167,26 +165,26 @@ private struct HomeWidgetTile: View {
     }
 }
 
-/// iPadOS-style jiggle: angle = amplitude · sin(2π·t/period + phase), with amplitude, period and phase
-/// fixed per widget (from its id) so neighbours don't sway in step.
+/// Calm jiggle: angle = amplitude · sin(2π·t/period + phase). Every widget swings at nearly the same
+/// slow pace (one full swing ≈ 1.2 s) with its own phase, so neighbours don't move in step.
+/// The angle is chosen so a widget's far edge moves at most ~1.5 pt: a wide widget tilts less than a
+/// small one, otherwise its ends swing so far that it seems to grow and shrink.
 private struct HomeWiggle: ViewModifier {
     let active: Bool
     let seed: UUID
 
-    private var params: (amplitude: Double, period: Double, phase: Double) {
-        let b = seed.uuid
-        let u = { (x: UInt8) in Double(x) / 255 }
-        return (0.6 + 0.15 * u(b.0),          // 0.6–0.75°
-                0.56 + 0.12 * u(b.1),         // full swing 0.56–0.68 s
-                2 * .pi * u(b.2))
-    }
-
     func body(content: Content) -> some View {
-        let p = params
+        let b = seed.uuid
+        let period = 1.15 + 0.1 * Double(b.1) / 255
+        let phase = 2 * .pi * Double(b.2) / 255
         TimelineView(.animation(minimumInterval: nil, paused: !active)) { ctx in
-            let t = ctx.date.timeIntervalSinceReferenceDate
+            let s = active ? sin(2 * .pi * ctx.date.timeIntervalSinceReferenceDate / period + phase) : 0
             content
-                .rotationEffect(.degrees(active ? p.amplitude * sin(2 * .pi * t / p.period + p.phase) : 0))
+                .visualEffect { view, geo in
+                    let half = max(geo.size.width, geo.size.height) / 2
+                    let amplitude = min(0.5, atan(1.5 / max(half, 1)) * 180 / .pi)
+                    return view.rotationEffect(.degrees(amplitude * s))
+                }
                 .transaction { $0.animation = nil }
         }
     }
