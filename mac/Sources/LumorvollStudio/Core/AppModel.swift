@@ -54,6 +54,13 @@ final class AppModel {
     static let defaultShare = "https://nx27839.your-storageshare.de/s/w8xsiYfnbcaycoe"
 
     var destination: Destination? = .home
+    /// A content item another screen asked to show ("Show in Content"); Content selects it and clears this.
+    var pendingContentID: Int?
+
+    func showContent(_ id: Int) {
+        pendingContentID = id
+        destination = .content
+    }
 
     var server: String { didSet { UserDefaults.standard.set(server, forKey: "server") } }
     var shareLink: String { didSet { UserDefaults.standard.set(shareLink, forKey: "shareLink") } }

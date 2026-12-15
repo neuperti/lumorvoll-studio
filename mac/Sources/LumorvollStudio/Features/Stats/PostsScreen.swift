@@ -4,10 +4,11 @@ struct PostsScreen: View {
     @State private var filter = "all"
     @State private var sort = DashPostSort.views
     @State private var query = ""
+    @State private var selection = Set<String>()
 
     var body: some View {
         DashScaffold(title: "Posts") { d in
-            PostsContent(d: d, filter: $filter, sort: $sort, query: query)
+            PostsContent(d: d, filter: $filter, sort: $sort, query: query, selection: $selection)
         }
         .searchable(text: $query, placement: .toolbar, prompt: "Search posts")
     }
@@ -18,6 +19,7 @@ private struct PostsContent: View {
     @Binding var filter: String
     @Binding var sort: DashPostSort
     let query: String
+    @Binding var selection: Set<String>
     @Environment(\.openURL) private var openURL
 
     private var all: [DashPost] { d.latestPosts }
@@ -39,45 +41,62 @@ private struct PostsContent: View {
     }
 
     var body: some View {
+        MasterDetail {
+            listColumn
+        } detail: {
+            detail
+        }
+    }
+
+    private var listColumn: some View {
         VStack(spacing: 0) {
             controls
-            ScrollView {
-                LazyVStack(spacing: 8) {
-                    if posts.isEmpty {
-                        ContentUnavailableView("No posts", systemImage: "list.bullet.rectangle",
-                                               description: Text("Posts show up here after the next sync."))
-                            .padding(.top, 60)
-                    }
-                    ForEach(posts) { p in
-                        PostRow(d: d, p: p) { open(p) }
-                    }
-                }
-                .padding(.horizontal, 20).padding(.bottom, 20).padding(.top, 4)
-                .frame(maxWidth: 980).frame(maxWidth: .infinity)
+            List(posts, selection: $selection) { p in
+                PostRow(d: d, p: p) { open(p) }
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .scrollEdgeEffectStyle(.soft, for: .top)
+            .overlay {
+                if posts.isEmpty {
+                    ContentUnavailableView("No posts", systemImage: "list.bullet.rectangle",
+                                           description: Text("Posts show up here after the next sync."))
+                }
+            }
             .pagerPage()
         }
         .swipeFilters(keys, selection: $filter)
     }
 
+    @ViewBuilder
+    private var detail: some View {
+        if selection.count == 1, let id = selection.first, let p = all.first(where: { $0.id == id }) {
+            PostDetailView(source: .dash(p)).id(id)
+        } else if selection.count > 1 {
+            ContentUnavailableView("\(selection.count) posts selected", systemImage: "checkmark.circle",
+                                   description: Text("Pick one to see its details."))
+        } else {
+            ContentUnavailableView("Pick a post", systemImage: "list.bullet.rectangle",
+                                   description: Text("Its numbers and how they grew over time."))
+        }
+    }
+
     private var controls: some View {
-        HStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
                 GlassChips(options: keys, selection: $filter, symbol: { $0 == "all" ? allChipSymbol : nil }) { $0 == "all" ? "All" : d.platformName($0) }
                     .padding(.vertical, 2)
             }
-            .frame(maxWidth: 560)
-            Spacer(minLength: 8)
             Picker("Sort", selection: $sort) {
                 ForEach(DashPostSort.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
-            .frame(width: 230)
             .labelsHidden()
             .help("Sort posts")
         }
-        .padding(.horizontal, 20).padding(.vertical, 10)
+        .padding(.horizontal, 12).padding(.vertical, 8)
     }
 
     private func open(_ p: DashPost) {
@@ -102,23 +121,24 @@ private struct PostRow: View {
     }
 
     var body: some View {
-        Button(action: open) {
-            HStack(alignment: .top, spacing: 12) {
-                PlatformGlyph(key: p.platform, size: 22).padding(.top, 2)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(p.firstLine).font(.body.weight(.medium)).lineLimit(2).multilineTextAlignment(.leading)
-                    if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(.secondary) }
-                    numbers
-                }
-                Spacer(minLength: 8)
-                if p.nonBlankURL != nil {
-                    Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.tertiary)
-                }
+        HStack(alignment: .top, spacing: 12) {
+            PlatformGlyph(key: p.platform, size: 22).padding(.top, 2)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(p.firstLine).font(.body.weight(.medium)).lineLimit(2).multilineTextAlignment(.leading)
+                if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(.secondary) }
+                numbers
             }
-            .dashRow()
+            Spacer(minLength: 8)
+            if p.nonBlankURL != nil {
+                Button(action: open) {
+                    Image(systemName: "arrow.up.right.square").font(.body)
+                }
+                .buttonStyle(.borderless)
+                .help("Open on \(d.platformName(p.platform))")
+                .accessibilityLabel("Open on \(d.platformName(p.platform))")
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(p.nonBlankURL == nil)
+        .padding(.vertical, 6)
         .contextMenu {
             if let u = p.nonBlankURL {
                 Button("Open in browser") { open() }
@@ -131,6 +151,17 @@ private struct PostRow: View {
     }
 
     private var numbers: some View {
+        ViewThatFits(in: .horizontal) {
+            allNumbers
+            HStack(spacing: 14) {
+                stat(Fmt.compact(p.views), viewsWord)
+                stat(Fmt.compact(p.likes), "likes")
+                stat(Fmt.compact(p.comments), "comments")
+            }
+        }
+    }
+
+    private var allNumbers: some View {
         HStack(spacing: 14) {
             stat(Fmt.compact(p.views), viewsWord)
             stat(Fmt.compact(p.likes), "likes")

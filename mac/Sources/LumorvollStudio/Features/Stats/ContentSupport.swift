@@ -93,6 +93,52 @@ func contentWatch(_ posts: [APIPost]) -> ContentWatch {
     return ContentWatch(minutes: minutes, pct: est, estimated: est != nil)
 }
 
+/// Watch numbers of one platform of a content item (port of Android 2.26 watchTime).
+struct ContentWatchRow: Identifiable {
+    let platform: String
+    /// Measured watch minutes, or views × average view duration when the platform gives none.
+    let minutes: Double?
+    let minutesEstimated: Bool
+    let avgDurationS: Double?
+    /// Share of the video watched: the platform's number, else an estimate.
+    let viewedPct: Double?
+    let viewedEstimated: Bool
+    var id: String { platform }
+}
+
+func contentWatchRows(_ posts: [APIPost]) -> [ContentWatchRow] {
+    let videoS = posts.compactMap { $0.durationS }.filter { $0 > 0 }.max()
+    func avgDur(_ p: APIPost) -> Double? { p.latest?.avgViewDurationS ?? p.latest?.avgWatchMs.map { $0 / 1000 } }
+    var rows: [ContentWatchRow] = []
+    for (pf, ps) in Dictionary(grouping: posts, by: { $0.platform }) {
+        let mins = ps.compactMap { $0.latest?.watchMinutes }
+        let measured: Double? = mins.isEmpty ? nil : mins.reduce(0, +)
+        var computed: Double? = nil
+        if measured == nil {
+            let parts = ps.compactMap { p -> Double? in
+                guard let v = p.latest?.views, let d = avgDur(p) else { return nil }
+                return v * d / 60
+            }
+            computed = parts.isEmpty ? nil : parts.reduce(0, +)
+        }
+        let dur = contentWeighted(ps, avgDur)
+        let pct = contentWeighted(ps, { $0.latest?.avgViewPct })
+        var est = contentWeighted(ps, { $0.estViewPct })
+        if est == nil, pct == nil, let videoS {
+            est = contentWeighted(ps, { p in avgDur(p).map { min($0 / videoS * 100, 100) } })
+        }
+        if measured == nil && computed == nil && dur == nil && pct == nil && est == nil { continue }
+        rows.append(ContentWatchRow(platform: pf, minutes: measured ?? computed,
+                                    minutesEstimated: measured == nil && computed != nil,
+                                    avgDurationS: dur, viewedPct: pct ?? est,
+                                    viewedEstimated: pct == nil && est != nil))
+    }
+    return rows.sorted { a, b in
+        let x = a.minutes ?? -1, y = b.minutes ?? -1
+        return x != y ? x > y : a.platform < b.platform
+    }
+}
+
 func contentPoints(_ p: APIPost, _ pick: (Metrics) -> Double?) -> [ContentPoint] {
     var out: [ContentPoint] = []
     for m in p.points {
@@ -377,5 +423,115 @@ struct ContentHourBarsChart: View {
             }
         }
         .frame(height: height)
+    }
+}
+
+// MARK: - Watch cards (Android 2.26)
+
+/// "How much is watched" (a pie per platform) and "Total watch time" (bars, ≈ where computed).
+struct ContentWatchCards: View {
+    let rows: [ContentWatchRow]
+
+    var body: some View {
+        let viewed = rows.filter { $0.viewedPct != nil || $0.avgDurationS != nil }
+        let timed = rows.filter { $0.minutes != nil }
+        VStack(alignment: .leading, spacing: 14) {
+            if !viewed.isEmpty {
+                Card {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("How much is watched").font(.headline)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(alignment: .top, spacing: 22) {
+                                ForEach(viewed) { WatchPie(row: $0) }
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                }
+            }
+            if !timed.isEmpty { totalCard(timed) }
+        }
+    }
+
+    private func totalCard(_ timed: [ContentWatchRow]) -> some View {
+        let maxM = timed.compactMap(\.minutes).max() ?? 1
+        let anyEst = timed.contains { $0.minutesEstimated }
+        let total = timed.compactMap(\.minutes).reduce(0, +)
+        return Card {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Total watch time").font(.headline)
+                    Spacer()
+                    Text((anyEst ? "≈ " : "") + Fmt.watchTime(minutes: total))
+                        .font(.system(.title3, design: .rounded, weight: .semibold)).monospacedDigit()
+                }
+                ForEach(timed) { r in
+                    HStack(spacing: 10) {
+                        PlatformGlyph(key: r.platform, size: 18)
+                        Text(Platform.name(r.platform)).frame(width: 96, alignment: .leading)
+                        GeometryReader { g in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(.quaternary)
+                                Capsule().fill(Platform.color(r.platform).opacity(r.minutesEstimated ? 0.55 : 1))
+                                    .frame(width: max(6, g.size.width * CGFloat((r.minutes ?? 0) / max(maxM, 1))))
+                            }
+                        }
+                        .frame(height: 8)
+                        Text((r.minutesEstimated ? "≈ " : "") + Fmt.watchTime(minutes: r.minutes))
+                            .font(.callout.weight(.semibold)).monospacedDigit()
+                            .frame(minWidth: 96, alignment: .trailing)
+                    }
+                }
+                if anyEst {
+                    Text("≈ estimated as views × average view duration, where the platform reports no watch time.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}
+
+/// One platform's share watched as a filled circle, with the glyph inside and the numbers below.
+private struct WatchPie: View {
+    let row: ContentWatchRow
+
+    var body: some View {
+        let frac = min(max((row.viewedPct ?? 0) / 100, 0), 1)
+        VStack(spacing: 6) {
+            ZStack {
+                Circle().fill(Platform.color(row.platform).opacity(0.14))
+                PieSlice(fraction: frac)
+                    .fill(Platform.color(row.platform).opacity(row.viewedEstimated ? 0.55 : 0.9))
+                Circle().strokeBorder(Platform.color(row.platform).opacity(0.5), lineWidth: 1)
+                PlatformGlyph(key: row.platform, size: 20, color: .white)
+                    .padding(7)
+                    .background(Circle().fill(Platform.color(row.platform)))
+                    .overlay(Circle().strokeBorder(.white.opacity(0.8), lineWidth: 1.5))
+            }
+            .frame(width: 76, height: 76)
+            Text(row.viewedPct.map { (row.viewedEstimated ? "≈ " : "") + Fmt.percent($0) } ?? "–")
+                .font(.system(.callout, design: .rounded, weight: .semibold)).monospacedDigit()
+            Text(row.avgDurationS.map { Fmt.duration(seconds: $0) + " avg" } ?? " ")
+                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        }
+        .frame(minWidth: 84)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(Platform.name(row.platform)): \(row.viewedPct.map { Fmt.percent($0) } ?? "unknown") watched")
+    }
+}
+
+/// A pie wedge from 12 o'clock, clockwise.
+private struct PieSlice: Shape {
+    var fraction: Double
+    var animatableData: Double { get { fraction } set { fraction = newValue } }
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        guard fraction > 0 else { return p }
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        let r = min(rect.width, rect.height) / 2
+        p.move(to: c)
+        p.addArc(center: c, radius: r, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * fraction), clockwise: false)
+        p.closeSubpath()
+        return p
     }
 }

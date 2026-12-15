@@ -11,6 +11,8 @@ struct PlatformGlyph: View {
     let key: String
     var size: CGFloat = 16
     var tinted = true
+    /// Overrides the tint (e.g. white on a platform-coloured badge).
+    var color: Color? = nil
 
     var body: some View {
         Group {
@@ -21,7 +23,7 @@ struct PlatformGlyph: View {
             }
         }
         .frame(width: size, height: size)
-        .foregroundStyle(tinted ? Platform.color(key) : Color.primary)
+        .foregroundStyle(color ?? (tinted ? Platform.color(key) : Color.primary))
         .accessibilityLabel(Platform.name(key))
     }
 }

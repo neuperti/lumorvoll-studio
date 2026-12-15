@@ -3,12 +3,21 @@ import SwiftUI
 struct UpcomingScreen: View {
     @State private var hideDone = false
     @State private var showEarlier = false
+    /// A posted slot whose post is shown in the inspector column.
+    @State private var opened: DashUpcoming?
 
     var body: some View {
         TimelineView(.everyMinute) { ctx in
             DashScaffold(title: "Upcoming") { d in
-                UpcomingContent(d: d, hideDone: hideDone, showEarlier: $showEarlier, now: ctx.date)
+                UpcomingContent(d: d, hideDone: hideDone, showEarlier: $showEarlier, now: ctx.date,
+                                opened: opened?.id) { u in opened = u }
             }
+        }
+        .inspector(isPresented: Binding(get: { opened != nil }, set: { if !$0 { opened = nil } })) {
+            Group {
+                if let u = opened { PostDetailView(source: .plan(u)).id(u.id) }
+            }
+            .inspectorColumnWidth(min: 380, ideal: 480, max: 720)
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -41,6 +50,8 @@ private struct UpcomingContent: View {
         return f.string(from: now)
     }
     let now: Date
+    let opened: Int?
+    let open: (DashUpcoming) -> Void
 
     /// Uploaded: marked done, an earlier day, or today with its slot already passed.
     private func isPast(_ u: DashUpcoming) -> Bool {
@@ -105,8 +116,8 @@ private struct UpcomingContent: View {
                     ForEach(g.items) { u in
                         let isNext = u.id == nextToday?.id
                         if isNext && anyPostedToday { NowDivider() }
-                        UpcomingRow(u: u, showDate: false, posted: isPast(u), isNext: isNext,
-                                    isToday: g.day == todayString, now: now)
+                        row(UpcomingRow(u: u, showDate: false, posted: isPast(u), isNext: isNext,
+                                        isToday: g.day == todayString, now: now), u, posted: isPast(u))
                     }
                 }
                 if !past.isEmpty { earlier(past) }
@@ -116,6 +127,23 @@ private struct UpcomingContent: View {
             .frame(maxWidth: .infinity)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
+    }
+
+    /// Posted slots open their post's detail; planned ones stay plain rows.
+    @ViewBuilder
+    private func row(_ r: UpcomingRow, _ u: DashUpcoming, posted: Bool) -> some View {
+        if posted {
+            Button { open(u) } label: { r.contentShape(.rect) }
+                .buttonStyle(.plain)
+                .overlay {
+                    if opened == u.id {
+                        RoundedRectangle(cornerRadius: 14).strokeBorder(Brand.teal, lineWidth: 1.5)
+                    }
+                }
+                .help("Show this post's numbers")
+        } else {
+            r
+        }
     }
 
     @ViewBuilder
@@ -133,7 +161,7 @@ private struct UpcomingContent: View {
         .buttonStyle(.plain)
         .padding(.top, 14)
         if showEarlier {
-            ForEach(Array(past.reversed())) { u in UpcomingRow(u: u, showDate: true, posted: true, isNext: false, isToday: false, now: now) }
+            ForEach(Array(past.reversed())) { u in row(UpcomingRow(u: u, showDate: true, posted: true, isNext: false, isToday: false, now: now), u, posted: true) }
         }
     }
 }

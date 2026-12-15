@@ -24,6 +24,18 @@ struct ContentScreen: View {
         .navigationTitle("Content")
         .navigationSubtitle(subtitle)
         .task(id: model.refreshTick) { await store.load(api: model.api) }
+        .onAppear { takePending() }
+        .onChange(of: model.pendingContentID) { _, _ in takePending() }
+    }
+
+    /// Selects the item another screen asked for ("Show in Content").
+    private func takePending() {
+        guard let id = model.pendingContentID else { return }
+        model.pendingContentID = nil
+        kind = nil
+        query = ""
+        singlePlatform = false
+        selection = [id]
     }
 
     private var subtitle: String {
@@ -210,7 +222,7 @@ struct ContentScreen: View {
     @ViewBuilder
     private var detailPane: some View {
         if selection.count == 1, let id = selection.first, let item = store.item(id) {
-            ContentDetailView(store: store, item: item)
+            ContentDetailView(store: store, item: item).id(item.id)
                 .id(id)
         } else if selection.count > 1 {
             ContentUnavailableView("\(selection.count) items selected", systemImage: "checkmark.circle",
@@ -338,6 +350,8 @@ struct ContentDetailView: View {
     @State private var range = "7d"
     @State private var editing = false
     @State private var moving: APIPost?
+    /// A post opened from a platform card: its detail replaces the content detail until "back".
+    @State private var openPost: Int?
 
     private var data: ContentDetail? {
         if let d = store.detail, d.id == item.id { return d }
@@ -345,6 +359,17 @@ struct ContentDetailView: View {
     }
 
     var body: some View {
+        if let id = openPost {
+            PostDetailView(source: .server(id), backTitle: data?.title ?? item.title,
+                           onBack: { withAnimation(.smooth(duration: 0.25)) { openPost = nil } },
+                           showContentLink: false)
+            .transition(.move(edge: .trailing).combined(with: .opacity))
+        } else {
+            contentDetail
+        }
+    }
+
+    private var contentDetail: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 if let d = data {
@@ -352,6 +377,7 @@ struct ContentDetailView: View {
                     tiles(d)
                     ContentMatchesSection(detail: d, store: store, range: range)
                     chartCard(d)
+                    ContentWatchCards(rows: contentWatchRows(d.allPosts))
                     platformSections(d)
                 } else if let e = store.detailError {
                     ErrorBanner(message: e) { Task { await reload() } }
@@ -499,7 +525,8 @@ struct ContentDetailView: View {
                 .padding(.horizontal, 16)
                 ForEach(ps) { p in
                     Divider().padding(.top, 12)
-                    ContentPostRow(post: p, onOpen: { openURLString(p.url, with: openURL) },
+                    ContentPostRow(post: p, onDetail: { withAnimation(.smooth(duration: 0.25)) { openPost = p.id } },
+                                   onOpen: { openURLString(p.url, with: openURL) },
                                    onHide: { withAnimation(.smooth) { store.hidePost(p, api: model.api) } },
                                    onMove: { moving = p },
                                    onSplit: {
@@ -516,6 +543,7 @@ struct ContentDetailView: View {
 
 private struct ContentPostRow: View {
     let post: APIPost
+    let onDetail: () -> Void
     let onOpen: () -> Void
     let onHide: () -> Void
     let onMove: () -> Void
@@ -555,7 +583,10 @@ private struct ContentPostRow: View {
         }
         .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4)
         .background(hovering ? Color.primary.opacity(0.04) : Color.clear)
+        .contentShape(.rect)
+        .onTapGesture(perform: onDetail)
         .onHover { hovering = $0 }
+        .help("Show this post's details")
         .contextMenu { menuItems }
     }
 
@@ -568,6 +599,7 @@ private struct ContentPostRow: View {
 
     @ViewBuilder
     private var menuItems: some View {
+        Button("Details", systemImage: "chart.xyaxis.line", action: onDetail)
         Button("Open", systemImage: "arrow.up.right.square", action: onOpen).disabled(post.url == nil)
         Button("Copy link", systemImage: "link") {
             if let u = post.url {
@@ -620,7 +652,8 @@ private struct ContentPostRow: View {
         if l.subsGained != nil || l.subsLost != nil {
             out.append(ContentMetricItem(value: "+\(Int(l.subsGained ?? 0)) / −\(Int(l.subsLost ?? 0))", label: "subs"))
         }
-        if let s = l.skipRate { out.append(ContentMetricItem(value: Fmt.percent(s * 100), label: "skipped")) }
+        // The server sends the skip rate as a fraction or already as a percent.
+        if let s = l.skipRate { out.append(ContentMetricItem(value: Fmt.percent(s > 1 ? s : s * 100), label: "skipped")) }
         return out
     }
 }
