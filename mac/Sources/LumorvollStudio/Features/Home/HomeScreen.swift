@@ -41,6 +41,12 @@ private struct HomeContent: View {
         return dash.map { HomeLogic.todayPlan($0.upcoming, now: now, posts: index.lastLoad == nil ? nil : index.posts) } ?? []
     }
     private var gig: Gig? { HomeLogic.nextGig(store.gigs, today: today) }
+    private var nextGigs: [Gig] {
+        Array(store.gigs.filter { $0.gigsIsUpcoming(today) }
+            .sorted { ($0.date, $0.startTime ?? "") < ($1.date, $1.startTime ?? "") }
+            .prefix(2))
+    }
+    private var applyCandidates: [StudioFormat] { ApplySuggester.candidates(store.formats, today: today) }
     private var gigDays: Int? { gig.flatMap { FormatsText.daysUntil($0.date, today: today) } }
     private var gigSoon: Bool { (gigDays ?? 99) <= 7 }
     private var deadlines: [StudioFormat] { HomeLogic.deadlines(store.formats, today: today) }
@@ -50,6 +56,10 @@ private struct HomeContent: View {
     private var analyst: DashAnalyst? { dash?.analyst.first }
     private var top: [HomeTopItem] { HomeLogic.topContent(store.topRows, now: now) }
     private var pinned: [Idea] { HomeLogic.pinnedIdeas(store.ideas) }
+    @State private var width: CGFloat = 1000
+
+    /// Columns for the card grid: as many 320 pt columns as fit, at most 3.
+    private var columns: Int { max(1, min(3, Int((width + 16) / (320 + 16)))) }
 
     var body: some View {
         ScrollView {
@@ -59,6 +69,7 @@ private struct HomeContent: View {
             }
             .padding(24)
             .frame(maxWidth: 1200)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width - 48 } action: { width = $0 }
             .frame(maxWidth: .infinity)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
@@ -87,15 +98,21 @@ private struct HomeContent: View {
     @ViewBuilder
     private var grid: some View {
         if anyCard {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
-                if !plan.isEmpty { PlanCard(items: plan, now: now) }
-                if let g = gig, gigSoon { GigCard(gig: g, days: gigDays) }
-                if !deadlines.isEmpty { DeadlinesCard(list: deadlines, today: today) }
-                if let c = comments { CommentsCard(summary: c) }
-                if let g = gig, !gigSoon { GigCard(gig: g, days: gigDays) }
-                if let a = analyst { AnalystHomeCard(analyst: a) }
-                if !top.isEmpty { TopCard(items: top) }
-                if !pinned.isEmpty { IdeasCard(ideas: pinned) }
+            // Rows of equal height: every card in a row stretches to the tallest one.
+            let all = cards
+            let n = columns
+            Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 16) {
+                ForEach(Array(stride(from: 0, to: all.count, by: n)), id: \.self) { start in
+                    let row = Array(all[start..<min(start + n, all.count)])
+                    GridRow(alignment: .top) {
+                        ForEach(row) { c in
+                            c.view.frame(minHeight: 236, maxHeight: .infinity, alignment: .top)
+                        }
+                        ForEach(0..<(n - row.count), id: \.self) { _ in
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                        }
+                    }
+                }
             }
         } else if !store.loaded && dash == nil {
             ProgressView().controlSize(.large).frame(maxWidth: .infinity).padding(.top, 60)
@@ -106,6 +123,29 @@ private struct HomeContent: View {
                                    description: Text("Gigs, deadlines, comments and the posting plan show up here when there is something to do."))
                 .padding(.top, 40)
         }
+    }
+}
+
+private struct HomeCardItem: Identifiable {
+    let id: String
+    let view: AnyView
+}
+
+extension HomeContent {
+    /// The cards in their order of importance.
+    fileprivate var cards: [HomeCardItem] {
+        var out: [HomeCardItem] = []
+        func add(_ id: String, _ v: some View) { out.append(HomeCardItem(id: id, view: AnyView(v))) }
+        if !plan.isEmpty { add("plan", PlanCard(items: plan, now: now)) }
+        if gig != nil, gigSoon { add("gig", GigCard(gigs: nextGigs, today: today)) }
+        if !deadlines.isEmpty { add("deadlines", DeadlinesCard(list: deadlines, today: today)) }
+        if let c = comments { add("comments", CommentsCard(summary: c)) }
+        if gig != nil, !gigSoon { add("gig", GigCard(gigs: nextGigs, today: today)) }
+        if let a = analyst { add("analyst", AnalystHomeCard(analyst: a)) }
+        if !top.isEmpty { add("top", TopCard(items: top)) }
+        if !pinned.isEmpty { add("ideas", IdeasCard(ideas: pinned)) }
+        if !applyCandidates.isEmpty { add("apply", ApplyNextCard(candidates: applyCandidates, today: today)) }
+        return out
     }
 }
 
@@ -124,12 +164,12 @@ private struct HomeCard<Content: View>: View {
     @State private var hover = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             header
             content
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(.background.secondary, in: .rect(cornerRadius: 22))
         .overlay {
             if alert {
@@ -255,23 +295,153 @@ private struct PlanCard: View {
 }
 
 private struct GigCard: View {
-    let gig: Gig
-    let days: Int?
+    let gigs: [Gig]
+    let today: String
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
 
-    private var detail: String {
-        var parts: [String] = [Fmt.day(gig.date)]
-        if let t = gig.startTime, !t.isEmpty { parts.append(t) }
-        if let c = gig.city, !c.isEmpty { parts.append(c) }
-        return parts.joined(separator: " · ")
-    }
+    private var days: Int? { gigs.first.flatMap { FormatsText.daysUntil($0.date, today: today) } }
 
     var body: some View {
-        HomeCard(title: "Next gig", symbol: "music.mic", tint: Brand.pink,
+        HomeCard(title: gigs.count > 1 ? "Next gigs" : "Next gig", symbol: "music.mic", tint: Brand.pink,
                  trailing: days.map { FormatsText.countdown(max($0, 0)) }, destination: .gigs) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(gig.title).font(.system(.title3, design: .rounded, weight: .semibold)).lineLimit(2)
-                homeMuted(detail)
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(gigs.enumerated()), id: \.element.id) { i, g in
+                    if i > 0 { Divider().opacity(0.5).padding(.horizontal, 8) }
+                    Button { open(g) } label: { row(g, first: i == 0) }
+                        .buttonStyle(HomeRowStyle())
+                }
             }
+            HStack(spacing: 8) {
+                if let g = gigs.first, let q = gigsMapQuery(address: g.address, name: g.venue, city: g.city) {
+                    Button {
+                        var c = URLComponents(string: "https://www.google.com/maps/search/")!
+                        c.queryItems = [URLQueryItem(name: "api", value: "1"), URLQueryItem(name: "query", value: q)]
+                        if let u = c.url { openURL(u) }
+                    } label: { Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond") }
+                        .buttonStyle(.glass)
+                }
+                Button("Show all") { model.destination = .gigs }.buttonStyle(.borderless)
+            }
+            .controlSize(.small)
+            .padding(.leading, 8)
+        }
+    }
+
+    private func open(_ g: Gig) {
+        ScreenMemory.shared.values["gigs.selection"] = Optional(g.id)
+        model.destination = .gigs
+    }
+
+    private func row(_ g: Gig, first: Bool) -> some View {
+        let accent = GigsOrganizer.of(g)?.color ?? Brand.pink
+        let place = [g.venue, g.city].compactMap { $0?.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: ", ")
+        let n = FormatsText.daysUntil(g.date, today: today)
+        var when = Fmt.day(g.date)
+        if let t = g.startTime, !t.isEmpty { when += " · " + t }
+        if !first, let n { when += " · " + FormatsText.countdown(max(n, 0)) }
+        return HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 0) {
+                Text(g.day.map { GigsDates.dayNumber($0) } ?? "?")
+                    .font(.system(size: first ? 24 : 20, weight: .heavy, design: .rounded)).monospacedDigit()
+                Text(g.day.map { GigsDates.weekday($0) } ?? "")
+                    .font(.system(size: 9, weight: .bold)).tracking(1)
+            }
+            .foregroundStyle(GigsOrganizer.of(g)?.onColor ?? Color.white)
+            .frame(width: first ? 50 : 44, height: first ? 50 : 44)
+            .background(accent.gradient, in: .rect(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(g.title).font(.system(first ? .headline : .callout, design: .rounded, weight: .semibold)).lineLimit(1)
+                homeMuted(when)
+                if !place.isEmpty {
+                    Label(place, systemImage: "mappin.and.ellipse").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// One open call to apply to next, picked on the device (Apple Intelligence) or by deadline.
+private struct ApplyNextCard: View {
+    let candidates: [StudioFormat]
+    let today: String
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    @State private var pick: ApplySuggester.Pick?
+    @State private var busy = false
+
+    private var format: StudioFormat? { pick.flatMap { p in candidates.first { $0.id == p.id } } }
+
+    var body: some View {
+        HomeCard(title: "Apply next", symbol: "paperplane", tint: .purple, destination: .formats) {
+            if let f = format, let p = pick {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(f.name).font(.system(.title3, design: .rounded, weight: .semibold)).lineLimit(2)
+                    HStack(spacing: 8) {
+                        if let h = FormatsText.siteHost(f.url) { homeMuted(h).lineLimit(1) }
+                        deadline(f)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: p.byModel ? "apple.intelligence" : "calendar")
+                            .foregroundStyle(.secondary).font(.caption)
+                        Text(p.reason).font(.callout).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true).lineLimit(3)
+                    }
+                    .help(p.byModel ? "Picked on this Mac by Apple Intelligence" : "Picked by deadline (Apple Intelligence is off)")
+                }
+                .padding(.horizontal, 8)
+                HStack(spacing: 8) {
+                    if let u = f.url, !u.isEmpty {
+                        Button { openURLString(u, with: openURL) } label: { Label("Open call page", systemImage: "arrow.up.right.square") }
+                            .buttonStyle(.glass)
+                    }
+                    Button("View") {
+                        ScreenMemory.shared.values["formats.selection"] = Set([f.id])
+                        model.destination = .formats
+                    }
+                    .buttonStyle(.glass)
+                    Spacer()
+                    Button { Task { await refresh(another: true) } } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(busy || candidates.count < 2)
+                    .help("Suggest another one")
+                }
+                .controlSize(.small)
+                .padding(.horizontal, 8)
+            } else {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    homeMuted("Finding the best open call…")
+                }
+                .padding(.horizontal, 8)
+            }
+        }
+        .task(id: candidates.map(\.id)) { await refresh(another: false) }
+    }
+
+    @ViewBuilder private func deadline(_ f: StudioFormat) -> some View {
+        if let d = f.formatsDeadlineKey, let n = FormatsText.daysUntil(d, today: today) {
+            Text((f.formatsEstimated ? "≈ " : "") + "Deadline " + FormatsText.countdown(n))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(n < 7 ? Color.red : Color.secondary)
+                .padding(.horizontal, 7).padding(.vertical, 2)
+                .background((n < 7 ? Color.red : Color.secondary).opacity(0.12), in: .capsule)
+        } else {
+            Text("Rolling").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                .padding(.horizontal, 7).padding(.vertical, 2)
+                .background(Color.secondary.opacity(0.12), in: .capsule)
+        }
+    }
+
+    private func refresh(another: Bool) async {
+        if !another, let c = ApplySuggester.cached(candidates, today: today) { pick = c; return }
+        busy = true
+        defer { busy = false }
+        if let p = await ApplySuggester.suggest(candidates, today: today, another: another) {
+            withAnimation(.smooth) { pick = p }
         }
     }
 }
@@ -379,7 +549,7 @@ private struct HomeCommentRow: View {
             PlatformGlyph(key: comment.platform, size: 18).padding(.top, 2)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(comment.authorName ?? comment.authorHandle ?? "Someone")
+                    Text(comment.authorTitle)
                         .font(.callout.weight(.semibold)).lineLimit(1)
                     Spacer(minLength: 4)
                     Text(Fmt.relative(comment.createdAt))
@@ -475,13 +645,19 @@ private struct IdeasCard: View {
     let ideas: [Idea]
 
     var body: some View {
+        let shown = Array(ideas.prefix(4))
         HomeCard(title: "Pinned ideas", symbol: "pin", tint: .orange, trailing: String(ideas.count), destination: .ideas) {
-            if let first = ideas.first {
-                HomeRowButton(destination: .ideas) {
-                    Text(first.title).font(.system(.title3, design: .rounded, weight: .medium)).lineLimit(2)
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(shown) { i in
+                    HomeRowButton(destination: .ideas) {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(i.ideasEmoji)
+                            Text(i.title).font(.callout.weight(.medium)).lineLimit(2)
+                        }
+                    }
                 }
             }
-            if ideas.count > 1 { homeMuted("+\(ideas.count - 1) more pinned") }
+            if ideas.count > shown.count { homeMuted("+\(ideas.count - shown.count) more pinned").padding(.leading, 8) }
         }
     }
 }

@@ -152,7 +152,7 @@ struct CommentsScreen: View {
     private var commentList: some View {
         List(selection: $store.selection) {
             ForEach(store.visible) { c in
-                CommentsRow(comment: c, pill: store.outboxPill(for: c.id))
+                CommentsRow(comment: c, pill: store.outboxPill(for: c.id), showUnanswered: !store.unansweredOnly)
                     .tag(c.id)
                     .contextMenu { rowMenu(c) }
             }

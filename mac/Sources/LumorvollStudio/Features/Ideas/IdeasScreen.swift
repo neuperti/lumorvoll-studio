@@ -426,11 +426,7 @@ struct IdeaBoardCard: View {
                         .background(.quaternary.opacity(0.6), in: .capsule)
                 }
                 if let sat = idea.sat {
-                    Text("YT \(sat)%").font(.caption2.weight(.medium)).monospacedDigit()
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background((sat > 60 ? Color.red : Brand.teal).opacity(0.16), in: .capsule)
-                        .foregroundStyle(sat > 60 ? Color.red : Brand.tealText)
-                        .help("YouTube saturation: how much already exists (above 60 is crowded)")
+                    IdeasCompetitionChip(sat: sat, label: idea.research?["satLabel"]?.string)
                 }
                 Spacer(minLength: 0)
                 if let age { Text(age).font(.caption2).foregroundStyle(.tertiary).monospacedDigit() }

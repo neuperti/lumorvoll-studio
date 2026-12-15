@@ -3,18 +3,27 @@ import SwiftUI
 struct CommentsRow: View {
     let comment: Comment
     let pill: OutboxItem?
+    /// Blue dot for unanswered comments (only useful in the "All" view).
+    var showUnanswered = false
     @State private var hover = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            PlatformGlyph(key: comment.platform, size: 18).padding(.top, 2)
+            PlatformGlyph(key: comment.platform, size: 20).padding(.top, 1)
+                .overlay(alignment: .topLeading) {
+                    if showUnanswered && !comment.isAnswered && !comment.isMine {
+                        Circle().fill(Color(red: 0.18, green: 0.44, blue: 0.93)).frame(width: 7, height: 7)
+                            .offset(x: -9, y: 7)
+                            .accessibilityLabel("Unanswered")
+                    }
+                }
             VStack(alignment: .leading, spacing: 3) {
                 header
                 Text(comment.text).lineLimit(2).font(.callout)
                 footer
             }
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, 7)
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .accessibilityElement(children: .combine)
@@ -22,9 +31,9 @@ struct CommentsRow: View {
 
     private var header: some View {
         HStack(spacing: 6) {
-            Text(comment.authorName ?? comment.authorHandle ?? "Unknown").font(.callout.weight(.semibold)).lineLimit(1)
-            if let h = comment.authorHandle, !h.isEmpty, h != comment.authorName {
-                Text(h.hasPrefix("@") ? h : "@" + h).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(comment.authorTitle).font(.callout.weight(.semibold)).lineLimit(1)
+            if let h = comment.authorSubtitle {
+                Text(h).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
             Text(Fmt.relative(comment.createdAt)).font(.caption).foregroundStyle(.secondary)

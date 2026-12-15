@@ -14,27 +14,85 @@ extension Idea {
     }
 }
 
-/// Saturation of YouTube (0-100) as a thin bar, red above 60.
+/// How crowded a topic already is on YouTube, as three simple levels (from the research run's 0–100).
+enum IdeasCompetition: Int {
+    case open = 1, some = 2, crowded = 3
+
+    init(sat: Int) { self = sat <= 30 ? .open : sat <= 60 ? .some : .crowded }
+
+    var title: String {
+        switch self { case .open: "Open field"; case .some: "Some competition"; case .crowded: "Crowded" }
+    }
+    var short: String {
+        switch self { case .open: "Open"; case .some: "Some"; case .crowded: "Crowded" }
+    }
+    var color: Color {
+        switch self {
+        case .open: Color(light: Color(hex: 0x2E9D5B), dark: Color(hex: 0x4CC27E))
+        case .some: Color(light: Color(hex: 0xC98A12), dark: Color(hex: 0xF0B43C))
+        case .crowded: Brand.pink
+        }
+    }
+    static let explanation = "How many YouTube videos already cover this topic"
+
+    static func tooltip(sat: Int, label: String?) -> String {
+        var t = "\(explanation): \(sat) of 100 (from the research run)."
+        if let l = label, !l.isEmpty { t += "\n" + l }
+        return t
+    }
+}
+
+/// Three short bars, filled up to the level, in the level colour.
+struct IdeasCompetitionBars: View {
+    let level: IdeasCompetition
+    var height: CGFloat = 8
+    var body: some View {
+        HStack(spacing: height * 0.3) {
+            ForEach(1...3, id: \.self) { i in
+                Capsule()
+                    .fill(i <= level.rawValue ? AnyShapeStyle(level.color) : AnyShapeStyle(.quaternary))
+                    .frame(width: height * 1.7, height: height * 0.55)
+            }
+        }
+    }
+}
+
+/// Card chip: tiny YouTube glyph, the bars and a short word. No numbers.
+struct IdeasCompetitionChip: View {
+    let sat: Int
+    var label: String? = nil
+    var body: some View {
+        let level = IdeasCompetition(sat: sat)
+        HStack(spacing: 5) {
+            PlatformGlyph(key: "youtube", size: 10)
+            IdeasCompetitionBars(level: level, height: 8)
+            Text(level.short).font(.caption2.weight(.semibold)).foregroundStyle(level.color)
+        }
+        .padding(.horizontal, 7).padding(.vertical, 3)
+        .background(level.color.opacity(0.12), in: .capsule)
+        .help(IdeasCompetition.tooltip(sat: sat, label: label))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("YouTube: \(level.title)")
+    }
+}
+
+/// Details panel: the same signal, larger, with one line of explanation.
 struct IdeasSatMeter: View {
     let sat: Int
     var label: String? = nil
     var body: some View {
-        let hot = sat > 60
-        let c: Color = hot ? .red : Brand.teal
-        let frac = CGFloat(min(max(sat, 0), 100)) / 100
-        HStack(spacing: 8) {
-            Capsule().fill(.quaternary).frame(width: 64, height: 5)
-                .overlay(alignment: .leading) { Capsule().fill(c).frame(width: 64 * frac, height: 5) }
-            Text(satText(hot)).font(.caption2).foregroundStyle(hot ? Color.red : Color.secondary)
+        let level = IdeasCompetition(sat: sat)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                PlatformGlyph(key: "youtube", size: 16)
+                IdeasCompetitionBars(level: level, height: 14)
+                Text(level.title).font(.callout.weight(.semibold)).foregroundStyle(level.color)
+            }
+            Text(IdeasCompetition.explanation).font(.caption).foregroundStyle(.secondary)
         }
+        .help(IdeasCompetition.tooltip(sat: sat, label: label))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("YouTube saturation \(sat) percent")
-    }
-    private func satText(_ hot: Bool) -> String {
-        var parts: [String] = []
-        if let l = label, !l.isEmpty { parts.append(l) }
-        if hot { parts.append("hot") }
-        return parts.isEmpty ? "\(sat)" : parts.joined(separator: " · ")
+        .accessibilityLabel("YouTube: \(level.title). \(IdeasCompetition.explanation).")
     }
 }
 
@@ -265,7 +323,7 @@ struct IdeasResearchView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let sat {
-                IdeasBlock(title: "YouTube saturation") {
+                IdeasBlock(title: "Competition on YouTube") {
                     IdeasSatMeter(sat: sat, label: ideasStr(research, "satLabel"))
                 }
             }

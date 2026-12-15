@@ -42,14 +42,18 @@ private struct OverviewContent: View {
             }
             .padding(24)
             .frame(maxWidth: 1100)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width - 48 } action: { contentWidth = $0 }
             .frame(maxWidth: .infinity)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
     }
 
+    @State private var contentWidth: CGFloat = 1000
+    private var kpiColumns: Int { contentWidth >= 5 * 170 ? 5 : 3 }
+
     private var kpiGrid: some View {
         VStack(alignment: .leading, spacing: 10) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 14)], spacing: 14) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: kpiColumns), spacing: 14) {
                 tile(.views)
                 tile(.followers)
                 newFollowersTile
@@ -105,10 +109,9 @@ private struct DashLiveStrip: View {
                 Text("Live followers").font(.headline)
                 Text("from the server, change in the last 24 h and 7 days").font(.caption).foregroundStyle(.secondary)
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(platforms) { p in tile(p) }
-                }
+            // Equal tiles across the full width; they wrap instead of running off the edge.
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+                ForEach(platforms) { p in tile(p) }
             }
         }
     }
@@ -140,8 +143,8 @@ private struct DashLiveStrip: View {
                 change("7 d", p.change7d?.followers)
             }
         }
-        .padding(14)
-        .frame(minWidth: 170, alignment: .leading)
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(.background.secondary, in: .rect(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Platform.color(p.platform).opacity(0.35), lineWidth: 1))
     }

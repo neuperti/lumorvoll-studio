@@ -218,6 +218,33 @@ struct Comment: Codable, Hashable, Identifiable, Sendable {
     var liked: Bool { myLike ?? false }
     var isTopLevel: Bool { parentPlatformCommentId == nil }
     var createdDate: Date? { ISODate.parse(createdAt) }
+
+    private static func bare(_ s: String) -> String {
+        var t = s.trimmingCharacters(in: .whitespaces)
+        if t.hasPrefix("@") { t.removeFirst() }
+        return t
+    }
+    /// "@handle", or nil without a handle.
+    var handleText: String? {
+        guard let h = authorHandle, !Self.bare(h).isEmpty else { return nil }
+        return "@" + Self.bare(h)
+    }
+    /// Instagram's API gives only the username, so name and handle are the same: then the handle is shown once.
+    private var nameIsHandle: Bool {
+        guard let n = authorName, let h = authorHandle else { return false }
+        return Self.bare(n).caseInsensitiveCompare(Self.bare(h)) == .orderedSame
+    }
+    /// The main author line: the name, or "@handle" when that is all there is.
+    var authorTitle: String {
+        if nameIsHandle, let h = handleText { return h }
+        if let n = authorName?.trimmingCharacters(in: .whitespaces), !n.isEmpty { return n }
+        return handleText ?? "Unknown"
+    }
+    /// The handle under or beside the name, only when it adds something.
+    var authorSubtitle: String? {
+        guard !nameIsHandle, let n = authorName, !n.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return handleText
+    }
 }
 
 struct OutboxComment: Codable, Hashable, Sendable {

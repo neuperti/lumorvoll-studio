@@ -88,13 +88,14 @@ enum IdeaStage: String, CaseIterable, Hashable, Identifiable {
 
 /// Order of the cards inside each column.
 enum IdeasBoardSort: String, CaseIterable, Identifiable {
-    case newest, oldest, score, title
+    case newest, oldest, score, open, title
     var id: String { rawValue }
     var label: String {
         switch self {
         case .newest: return "Newest first"
         case .oldest: return "Oldest first"
         case .score: return "Highest score"
+        case .open: return "Least crowded first"
         case .title: return "Title A–Z"
         }
     }
@@ -263,6 +264,9 @@ final class IdeasStore {
         switch sort {
         case .score:
             return list.sorted { ($0.score ?? -1, date($0)) > ($1.score ?? -1, date($1)) }
+        case .open:
+            // Ideas without research go last.
+            return list.sorted { ($0.sat ?? 999, date($1)) < ($1.sat ?? 999, date($0)) }
         case .title:
             return list.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
         case .newest, .oldest:
