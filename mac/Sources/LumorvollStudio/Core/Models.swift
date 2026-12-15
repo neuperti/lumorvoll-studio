@@ -108,7 +108,7 @@ enum ContentKind {
     static func label(_ k: String?) -> String {
         switch of(k) {
         case "short": return "Short"
-        case "long": return "Long video"
+        case "long": return "Long"
         case "carousel": return "Carousel"
         case "post": return "Post"
         default: return "Other"
