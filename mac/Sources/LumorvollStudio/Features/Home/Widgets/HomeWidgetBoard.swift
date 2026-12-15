@@ -136,6 +136,8 @@ private struct HomeWidgetTile: View {
             .opacity(layout.dragging == item.id ? 0.4 : 1)
             // Wiggle from the clock, not from a repeating animation: the same pace with or without glass,
             // however often the widget is redrawn or the glass setting changes.
+            // One flattened layer turns as a whole, so the glass doesn't re-shape itself every frame.
+            .compositingGroup()
             .modifier(HomeWiggle(active: layout.editing && !reduceMotion, seed: item.id))
             .onDrag {
                 layout.dragging = item.id
@@ -175,7 +177,7 @@ private struct HomeWiggle: ViewModifier {
         let b = seed.uuid
         let u = { (x: UInt8) in Double(x) / 255 }
         return (0.6 + 0.15 * u(b.0),          // 0.6–0.75°
-                0.24 + 0.05 * u(b.1),         // full swing 0.24–0.29 s (the pace of 2.45)
+                0.56 + 0.12 * u(b.1),         // full swing 0.56–0.68 s
                 2 * .pi * u(b.2))
     }
 
