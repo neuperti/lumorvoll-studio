@@ -72,7 +72,8 @@ private struct UpcomingContent: View {
 
     /// Whether a passed slot really went up.
     private func state(_ u: DashUpcoming) -> PostCheckState {
-        PostCheck.check(u, now: now, posts: posts, plan: d.upcoming)
+        _ = DismissedWarningsStore.shared.version  // redraw after a dismiss
+        return PostCheck.check(u, now: now, posts: posts, plan: d.upcoming)
     }
 
     /// The next slot still to come today (highlighted as "Next").
@@ -213,8 +214,8 @@ private struct UpcomingRow: View {
         return HomeLogic.untilText(at, now: now)
     }
 
-    /// Greyed only once the post is confirmed (or marked done without a server check).
-    private var dimmed: Bool { posted && (check == .confirmed || (check == .unknown && u.done)) }
+    /// Greyed once the post is confirmed, its warning dismissed, or marked done without a server check.
+    private var dimmed: Bool { posted && (check == .confirmed || check == .dismissed || (check == .unknown && u.done)) }
     private var isMissing: Bool { posted && check == .missing }
 
     private var detail: String {
@@ -284,6 +285,10 @@ private struct UpcomingRow: View {
             Label("not found", systemImage: "exclamationmark.triangle.fill")
                 .font(.caption.weight(.bold)).foregroundStyle(.red)
                 .help("No matching post on the server: the upload may have gone wrong")
+        case .dismissed:
+            Label("dismissed", systemImage: "xmark")
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                .help("Not found on the server; the warning was dismissed")
         case .unknown:
             if u.done {
                 Label("Done", systemImage: "checkmark.circle.fill")
@@ -315,6 +320,13 @@ private struct MissingBanner: View {
                     Text(Fmt.day(u.date) + ", " + (PostCheck.effective(u).time ?? "–"))
                         .font(.callout.weight(.semibold)).monospacedDigit()
                     Text(u.firstLine).font(.callout).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Button("Dismiss") {
+                        withAnimation(.smooth) { DismissedWarningsStore.shared.dismiss(PostCheck.warningKey(u)) }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Hide this warning (e.g. it goes up later). It turns green by itself once the post is found.")
                 }
             }
             if items.count > 8 {
@@ -325,7 +337,6 @@ private struct MissingBanner: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.red.opacity(0.12), in: .rect(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.red.opacity(0.6), lineWidth: 1.5))
-        .accessibilityElement(children: .combine)
     }
 }
 

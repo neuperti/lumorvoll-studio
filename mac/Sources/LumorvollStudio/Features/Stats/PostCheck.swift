@@ -9,6 +9,8 @@ enum PostCheckState: Equatable {
     case pending(String)
     /// Not found after the deadline: something went wrong uploading.
     case missing
+    /// Missing, but Luca dismissed the warning (e.g. it goes up later with a batch).
+    case dismissed
     /// Can't tell: in the future, no server data, or a platform the server doesn't collect.
     case unknown
 }
@@ -21,6 +23,12 @@ enum PostCheck {
     static let dailyPush: Set<String> = []
 
     static func platform(_ u: DashUpcoming) -> String { PostMatch.platform(u.platform) }
+
+    /// "platform|yyyy-MM-dd|HH:mm" with the effective time: the key a dismissed warning is stored under.
+    static func warningKey(_ u: DashUpcoming) -> String {
+        let e = effective(u)
+        return "\(platform(u))|\(e.day)|\((e.time ?? "").trimmingCharacters(in: .whitespaces))"
+    }
 
     /// Pixelfed and Mastodon slots planned at 18:05 really go up at 17:40.
     static func effective(_ u: DashUpcoming) -> DashUpcoming {
@@ -119,7 +127,7 @@ enum PostCheck {
             deadline = slot.addingTimeInterval(3600)
         }
         if now < deadline { return .pending(dailyPush.contains(pf) ? "after 06:12" : "checking") }
-        return .missing
+        return DismissedWarnings.contains(warningKey(u)) ? .dismissed : .missing
     }
 }
 
@@ -128,5 +136,28 @@ extension PostsIndex {
     func refreshIfStale(api: APIClient?, tick: Int, maxAge: TimeInterval = 120) async {
         if let at = lastLoad, Date().timeIntervalSince(at) < maxAge, loadedTick == tick { return }
         await reload(api: api, tick: tick)
+    }
+}
+
+/// Warnings Luca dismissed in the "didn't go up" banner, stored in UserDefaults ("dismissedWarnings", string array).
+/// `version` changes on every dismiss so screens that read it redraw.
+@MainActor @Observable
+final class DismissedWarningsStore {
+    static let shared = DismissedWarningsStore()
+    private(set) var version = 0
+
+    func dismiss(_ key: String) {
+        var keys = UserDefaults.standard.stringArray(forKey: DismissedWarnings.defaultsKey) ?? []
+        guard !keys.contains(key) else { return }
+        keys.append(key)
+        UserDefaults.standard.set(keys, forKey: DismissedWarnings.defaultsKey)
+        version += 1
+    }
+}
+
+enum DismissedWarnings {
+    static let defaultsKey = "dismissedWarnings"
+    static func contains(_ key: String) -> Bool {
+        (UserDefaults.standard.stringArray(forKey: defaultsKey) ?? []).contains(key)
     }
 }

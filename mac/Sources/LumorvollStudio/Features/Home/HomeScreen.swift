@@ -36,6 +36,7 @@ private struct HomeContent: View {
 
     private var today: String { ISODate.dayString(now) }
     private var plan: [HomePlanItem] {
+        _ = DismissedWarningsStore.shared.version  // redraw after a dismiss
         let index = PostsIndex.shared
         return dash.map { HomeLogic.todayPlan($0.upcoming, now: now, posts: index.lastLoad == nil ? nil : index.posts) } ?? []
     }
@@ -222,7 +223,7 @@ private struct PlanCard: View {
     }
 
     private func dimmed(_ it: HomePlanItem) -> Bool {
-        it.past && (it.check == .confirmed || (it.check == .unknown && it.upcoming.done))
+        it.past && (it.check == .confirmed || it.check == .dismissed || (it.check == .unknown && it.upcoming.done))
     }
 
     private func row(_ it: HomePlanItem) -> some View {
@@ -242,6 +243,8 @@ private struct PlanCard: View {
                     Image(systemName: "clock").foregroundStyle(.secondary).accessibilityLabel("Checking")
                 case .missing:
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red).accessibilityLabel("Not found")
+                case .dismissed:
+                    Image(systemName: "xmark").foregroundStyle(.secondary).accessibilityLabel("Dismissed")
                 case .unknown:
                     if u.done { Image(systemName: "checkmark").foregroundStyle(.secondary).accessibilityLabel("Done") }
                 }
