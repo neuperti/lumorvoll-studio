@@ -4,6 +4,7 @@ import SwiftUI
 struct HomeScreen: View {
     @Environment(AppModel.self) private var model
     @State private var store = HomeStore()
+    @AppStorage(HomeWidgetGlass.key) private var glass = false
     @State private var layout = HomeLayoutStore.shared
     private let dash = DashShared.store
 
@@ -22,6 +23,11 @@ struct HomeScreen: View {
         .navigationTitle("Home")
         .toolbar {
             if layout.editing {
+                ToolbarItem {
+                    Toggle(isOn: $glass) { Label("Liquid Glass Widgets", systemImage: "drop.halffull") }
+                        .toggleStyle(.button)
+                        .help(glass ? "Liquid Glass widgets: on" : "Liquid Glass widgets: off")
+                }
                 ToolbarItem {
                     Button { layout.showGallery = true } label: { Label("Add Widget", systemImage: "plus") }
                         .help("Add a widget")

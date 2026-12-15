@@ -33,8 +33,9 @@ enum HomeWidgetSnapshots {
                             HStack(alignment: .top, spacing: 24) {
                                 ForEach(kind.sizes) { s in
                                     let f = HomeWidgetGrid.frame(s, cell: cell)
-                                    HomeWidgetView(item: HomeWidgetItem(kind: kind, size: s, glass: st.2), size: s, data: st.1)
+                                    HomeWidgetView(item: HomeWidgetItem(kind: kind, size: s), size: s, data: st.1)
                                         .frame(width: f.width, height: f.height)
+                                        .environment(\.homeWidgetGlass, st.2)
                                         .environment(\.homeWidgetLow, cell.height < 150)
                                 }
                             }

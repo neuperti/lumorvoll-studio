@@ -128,6 +128,8 @@ private func deltaText(_ v: Double?, suffix: String = "") -> some View {
 extension EnvironmentValues {
     /// True when the board has shrunk its cells to fit the window: lists show fewer rows.
     @Entry var homeWidgetLow = false
+    /// Liquid Glass instead of the solid card, for all widgets (the global setting).
+    @Entry var homeWidgetGlass = false
 }
 
 struct HomeWidgetView: View {
@@ -135,26 +137,27 @@ struct HomeWidgetView: View {
     /// The size actually shown (extra large falls back to large on narrow boards).
     let size: HomeWidgetSize
     let data: HomeWidgetData
+    @Environment(\.homeWidgetGlass) private var glass
 
     var body: some View {
         switch item.kind {
-        case .todayPosts: TodayPostsWidget(size: size, glass: item.glass, d: data)
-        case .comments: CommentsWidget(size: size, glass: item.glass, d: data)
-        case .gigs: GigsWidget(size: size, glass: item.glass, d: data)
-        case .applyNext: ApplyNextWidget(size: size, glass: item.glass, d: data)
-        case .deadlines: DeadlinesWidget(size: size, glass: item.glass, d: data)
-        case .analyst: AnalystWidget(size: size, glass: item.glass, d: data)
-        case .topContent: TopContentWidget(size: size, glass: item.glass, d: data)
-        case .pinnedIdeas: PinnedIdeasWidget(size: size, glass: item.glass, d: data)
-        case .ideasBoard: IdeasBoardWidget(size: size, glass: item.glass, d: data)
-        case .stats: StatsWidget(size: size, glass: item.glass, d: data)
-        case .liveFollowers: LiveFollowersWidget(size: size, glass: item.glass, d: data)
-        case .watchTime: WatchTimeWidget(size: size, glass: item.glass, d: data)
-        case .nextPost: NextPostWidget(size: size, glass: item.glass, d: data)
-        case .missingPosts: MissingPostsWidget(size: size, glass: item.glass, d: data)
-        case .history: HistoryWidget(size: size, glass: item.glass, d: data)
-        case .latestPosts: BestPostsWidget(size: size, glass: item.glass, d: data)
-        case .newFormats: NewFormatsWidget(size: size, glass: item.glass, d: data)
+        case .todayPosts: TodayPostsWidget(size: size, glass: glass, d: data)
+        case .comments: CommentsWidget(size: size, glass: glass, d: data)
+        case .gigs: GigsWidget(size: size, glass: glass, d: data)
+        case .applyNext: ApplyNextWidget(size: size, glass: glass, d: data)
+        case .deadlines: DeadlinesWidget(size: size, glass: glass, d: data)
+        case .analyst: AnalystWidget(size: size, glass: glass, d: data)
+        case .topContent: TopContentWidget(size: size, glass: glass, d: data)
+        case .pinnedIdeas: PinnedIdeasWidget(size: size, glass: glass, d: data)
+        case .ideasBoard: IdeasBoardWidget(size: size, glass: glass, d: data)
+        case .stats: StatsWidget(size: size, glass: glass, d: data)
+        case .liveFollowers: LiveFollowersWidget(size: size, glass: glass, d: data)
+        case .watchTime: WatchTimeWidget(size: size, glass: glass, d: data)
+        case .nextPost: NextPostWidget(size: size, glass: glass, d: data)
+        case .missingPosts: MissingPostsWidget(size: size, glass: glass, d: data)
+        case .history: HistoryWidget(size: size, glass: glass, d: data)
+        case .latestPosts: BestPostsWidget(size: size, glass: glass, d: data)
+        case .newFormats: NewFormatsWidget(size: size, glass: glass, d: data)
         }
     }
 }

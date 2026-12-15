@@ -35,6 +35,7 @@ struct HomeWidgetBoard: View {
     /// Height on screen for the board; the cells shrink to fit it (nil: natural size).
     var available: CGFloat? = nil
     @State private var layout = HomeLayoutStore.shared
+    @AppStorage(HomeWidgetGlass.key) private var glass = false
 
     var body: some View {
         let cols = HomeWidgetGrid.columns(for: width)
@@ -50,6 +51,7 @@ struct HomeWidgetBoard: View {
                     HomeWidgetTile(item: it, size: size, data: data, layout: layout)
                         .frame(width: f.width, height: f.height)
                         .environment(\.homeWidgetLow, cell.height < 150)
+                        .environment(\.homeWidgetGlass, glass)
                         .offset(x: CGFloat(slot.col) * (cell.width + HomeWidgetGrid.gap),
                                 y: CGFloat(slot.row) * (cell.height + HomeWidgetGrid.gap))
                         .transition(.scale(scale: 0.85).combined(with: .opacity))
@@ -65,9 +67,11 @@ struct HomeWidgetBoard: View {
             let col = Int(p.x / (cell.width + HomeWidgetGrid.gap)), row = Int(p.y / (cell.height + HomeWidgetGrid.gap))
             return packed.slots.first { _, s in col >= s.col && col < s.col + s.w && row >= s.row && row < s.row + s.h }?.key
         }))
+        .animation(.easeInOut(duration: 0.3), value: glass)
         .contextMenu {
             Button(layout.editing ? "Done Editing" : "Edit Home") { layout.editing.toggle() }
             Button("Add Widget…") { layout.showGallery = true }
+            Toggle("Liquid Glass Widgets", isOn: $glass)
         }
     }
 }
@@ -159,7 +163,6 @@ private struct HomeWidgetTile: View {
         Picker("Size", selection: Binding(get: { item.size }, set: { layout.resize(item.id, to: $0) })) {
             ForEach(item.kind.sizes) { s in Text(s.title).tag(s) }
         }
-        Toggle("Liquid Glass", isOn: Binding(get: { item.glass }, set: { _ in layout.toggleGlass(item.id) }))
         Divider()
         Button("Remove Widget", role: .destructive) { layout.remove(item.id) }
         Divider()
@@ -201,6 +204,7 @@ struct HomeWidgetGallery: View {
     let data: HomeWidgetData
     @Bindable var layout: HomeLayoutStore
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(HomeWidgetGlass.key) private var glass = false
     @State private var section: Destination? = .overview
     @State private var query = ""
 
@@ -284,6 +288,7 @@ struct HomeWidgetGallery: View {
         return VStack(spacing: 8) {
             HomeWidgetView(item: HomeWidgetItem(kind: k, size: s), size: s, data: data)
                 .frame(width: f.width, height: f.height)
+                .environment(\.homeWidgetGlass, glass)
                 .allowsHitTesting(false)
                 .scaleEffect(scale)
                 .frame(width: f.width * scale, height: f.height * scale)

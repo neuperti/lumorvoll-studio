@@ -150,8 +150,12 @@ struct HomeWidgetItem: Codable, Identifiable, Hashable, Sendable {
     var id = UUID()
     var kind: HomeWidgetKind
     var size: HomeWidgetSize
-    /// Liquid Glass instead of the solid card.
-    var glass = false
+    // Older layouts stored a per-widget "glass" flag; decoding ignores it. Glass is one setting for all widgets now.
+}
+
+/// Liquid Glass for every Home widget at once (Settings › General and the Home toolbar while editing).
+enum HomeWidgetGlass {
+    static let key = "home.widgets.glass"
 }
 
 /// Places widgets on a grid: first fit, in order, filling gaps like iPadOS.
@@ -240,11 +244,6 @@ final class HomeLayoutStore {
         let sizes = items[i].kind.sizes
         let at = sizes.firstIndex(of: items[i].size) ?? 0
         items[i].size = sizes[(at + 1) % sizes.count]
-    }
-
-    func toggleGlass(_ id: UUID) {
-        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
-        items[i].glass.toggle()
     }
 
     /// Moves `id` to where `target` is (live reordering while dragging).

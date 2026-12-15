@@ -14,6 +14,7 @@ struct SettingsView: View {
 
 private struct GeneralSettings: View {
     @AppStorage(AppAppearance.key) private var raw = AppAppearance.system.rawValue
+    @AppStorage(HomeWidgetGlass.key) private var widgetGlass = false
 
     var body: some View {
         Form {
@@ -22,6 +23,9 @@ private struct GeneralSettings: View {
                     .pickerStyle(.segmented)
                     .labelsHidden()
                 Text((AppAppearance(rawValue: raw) ?? .system).caption)
+                    .font(.callout).foregroundStyle(.secondary)
+                Toggle("Liquid Glass widgets on Home", isOn: $widgetGlass)
+                Text("All widgets on Home use Liquid Glass instead of solid cards.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
