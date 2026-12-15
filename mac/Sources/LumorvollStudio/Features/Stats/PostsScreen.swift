@@ -56,6 +56,7 @@ private struct PostsContent: View {
                 .frame(maxWidth: 980).frame(maxWidth: .infinity)
             }
             .scrollEdgeEffectStyle(.soft, for: .top)
+            .pagerPage()
         }
         .swipeFilters(keys, selection: $filter)
     }

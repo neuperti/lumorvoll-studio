@@ -156,7 +156,7 @@ struct GlassChips<T: Hashable>: View {
                 }
             }
         }
-        .swipeFilters(options, selection: $selection)
+        .swipeSteps(options, selection: $selection)
     }
 }
 

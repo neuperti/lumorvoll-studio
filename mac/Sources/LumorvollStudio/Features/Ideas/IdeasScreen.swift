@@ -62,7 +62,7 @@ struct IdeasScreen: View {
                 "\(s.title) \(store.count(s))"
             }
             .padding(.horizontal, 10).padding(.vertical, 8)
-            listContent
+            listContent.pagerPage()
         }
         .swipeFilters(IdeasSection.allCases, selection: $store.section)
         .background { AmbientBackground() }

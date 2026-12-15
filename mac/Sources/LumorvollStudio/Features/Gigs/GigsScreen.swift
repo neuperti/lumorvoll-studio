@@ -126,6 +126,7 @@ struct GigsScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .pagerPage()
         .safeAreaInset(edge: .top) {
             GlassChips(options: GigsFilter.allCases, selection: filterBinding) { f in
                 "\(f.title) \(store.count(f))"

@@ -89,6 +89,7 @@ struct ContentScreen: View {
         .listStyle(.inset)
         .scrollContentBackground(.hidden)
         .scrollEdgeEffectStyle(.soft, for: .top)
+        .pagerPage()
         .contextMenu(forSelectionType: Int.self) { ids in
             if !ids.isEmpty {
                 Button("Hide", systemImage: "eye.slash") { hide(ids) }

@@ -110,19 +110,22 @@ struct CommentsScreen: View {
         listStack.swipeFilters(["all"] + store.platformsPresent, selection: platformBinding)
     }
 
-    @ViewBuilder private var listStack: some View {
+    private var listStack: some View {
         VStack(spacing: 0) {
             filterBar
-            if store.state == .loading && store.comments.isEmpty {
-                SkeletonList()
-                Spacer(minLength: 0)
-            } else if store.visible.isEmpty {
-                ContentUnavailableView(store.unansweredOnly ? "All caught up" : "No comments",
-                                       systemImage: "bubble.left.and.bubble.right",
-                                       description: Text(store.unansweredOnly ? "No unanswered comments." : "Nothing to show."))
-            } else {
-                commentList
-            }
+            listBody.pagerPage()
+        }
+    }
+
+    @ViewBuilder private var listBody: some View {
+        if store.state == .loading && store.comments.isEmpty {
+            VStack(spacing: 0) { SkeletonList(); Spacer(minLength: 0) }
+        } else if store.visible.isEmpty {
+            ContentUnavailableView(store.unansweredOnly ? "All caught up" : "No comments",
+                                   systemImage: "bubble.left.and.bubble.right",
+                                   description: Text(store.unansweredOnly ? "No unanswered comments." : "Nothing to show."))
+        } else {
+            commentList
         }
     }
 

@@ -155,6 +155,7 @@ struct FormatsScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .pagerPage()
         .safeAreaInset(edge: .top) {
             ScrollView(.horizontal, showsIndicators: false) {
                 GlassChips(options: FormatsFilter.allCases, selection: filterBinding) { f in
