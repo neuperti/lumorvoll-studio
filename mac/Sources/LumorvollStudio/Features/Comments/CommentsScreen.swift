@@ -96,7 +96,10 @@ struct CommentsScreen: View {
             withAnimation(.smooth(duration: 0.3)) { platformBinding.wrappedValue = key }
         } label: {
             Group {
-                if key == "all" { Text("All").font(.callout.weight(on ? .semibold : .regular)) }
+                if key == "all" {
+                    Label("All", systemImage: allChipSymbol).labelStyle(.titleAndIcon)
+                        .font(.callout.weight(on ? .semibold : .regular))
+                }
                 else { PlatformGlyph(key: key, size: 15, tinted: !on) }
             }
             .padding(.horizontal, 12).padding(.vertical, 6)

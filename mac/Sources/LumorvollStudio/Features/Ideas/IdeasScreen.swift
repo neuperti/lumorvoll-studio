@@ -58,7 +58,7 @@ struct IdeasScreen: View {
 
     private var listPane: some View {
         VStack(spacing: 0) {
-            GlassChips(options: IdeasSection.allCases, selection: $store.section) { s in
+            GlassChips(options: IdeasSection.allCases, selection: $store.section, symbol: { $0 == .all ? allChipSymbol : nil }) { s in
                 "\(s.title) \(store.count(s))"
             }
             .padding(.horizontal, 10).padding(.vertical, 8)
@@ -86,7 +86,7 @@ struct IdeasScreen: View {
         } else {
             List(selection: $store.selection) {
                 ForEach(rows) { idea in
-                    IdeasRow(idea: idea, section: store.section)
+                    IdeasRow(idea: idea, section: store.section == .all ? store.section(of: idea) : store.section)
                         .tag(idea.id)
                         .contextMenu { rowMenu(for: idea) }
                 }

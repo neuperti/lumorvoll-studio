@@ -64,7 +64,7 @@ private struct PostsContent: View {
     private var controls: some View {
         HStack(spacing: 14) {
             ScrollView(.horizontal, showsIndicators: false) {
-                GlassChips(options: keys, selection: $filter) { $0 == "all" ? "All" : d.platformName($0) }
+                GlassChips(options: keys, selection: $filter, symbol: { $0 == "all" ? allChipSymbol : nil }) { $0 == "all" ? "All" : d.platformName($0) }
                     .padding(.vertical, 2)
             }
             .frame(maxWidth: 560)

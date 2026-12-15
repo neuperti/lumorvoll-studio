@@ -1,9 +1,5 @@
 import SwiftUI
 import AppKit
-import os
-
-/// Swipe diagnostics: `log show --last 10m --predicate 'subsystem == "science.luca.lumorvoll-studio"'`
-let swipeLog = Logger(subsystem: "science.luca.lumorvoll-studio", category: "swipe")
 
 // Two-finger trackpad swipes through a row of filters, like swiping between tabs on Android.
 //
@@ -75,6 +71,7 @@ private final class SwipeCenter {
 
         if e.phase.contains(.mayBegin) || e.phase.contains(.began) {
             if e.phase.contains(.mayBegin) || lock == .undecided {
+                if lock == .horizontal { target?.end(dx: dx, velocity: 0) }
                 target = area(at: e)
                 lock = .undecided
                 dx = 0; dy = 0; samples = []
@@ -87,7 +84,6 @@ private final class SwipeCenter {
             defer { target = nil; lock = .undecided; samples = [] }
             guard lock == .horizontal else { return e }
             let v = velocity()
-            swipeLog.notice("end dx=\(self.dx, privacy: .public) v=\(v, privacy: .public) target=\(self.target != nil, privacy: .public)")
             target?.end(dx: dx, velocity: v)
             swallowMomentum = true
             return e   // lets the list below close its (empty) gesture
@@ -106,7 +102,6 @@ private final class SwipeCenter {
             return e
         case .undecided:
             guard hypot(dx, dy) >= decideAfter else { return e }
-            swipeLog.notice("decide dx=\(self.dx, privacy: .public) dy=\(self.dy, privacy: .public) pager=\(t.isPager, privacy: .public)")
             if abs(dx) > abs(dy) * ratio {
                 lock = .horizontal
                 stopSidewaysBounce(at: e)
@@ -218,6 +213,8 @@ private struct SwipePager<T: Hashable>: ViewModifier {
     @State private var offset: CGFloat = 0
     @State private var width: CGFloat = 400
     @State private var settling = false
+    @State private var lastDx: CGFloat = 0
+    @State private var tick = 0
 
     private func neighbour(_ step: Int) -> T? {
         guard let i = options.firstIndex(of: selection) else { return options.first }
@@ -234,6 +231,10 @@ private struct SwipePager<T: Hashable>: ViewModifier {
             .background {
                 SwipeArea(isPager: true, onBegin: {}, onChange: change, onEnd: end)
             }
+            .onChange(of: selection) { _, _ in
+                // Chosen by a chip tap: never leave the page half-way.
+                if !settling && offset != 0 { withAnimation(.smooth(duration: 0.25)) { offset = 0 } }
+            }
     }
 
     private func setOffset(_ x: CGFloat) {
@@ -246,16 +247,23 @@ private struct SwipePager<T: Hashable>: ViewModifier {
         let step = dx < 0 ? 1 : -1
         // Rubber band at the first and last filter.
         setOffset(neighbour(step) == nil ? dx * 0.2 : dx)
+        // Safety net: if the gesture's end never arrives, settle by itself after a short pause.
+        lastDx = dx
+        tick &+= 1
+        let mine = tick
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            if tick == mine && !settling && offset != 0 { end(lastDx, 0) }
+        }
     }
 
     private func end(_ dx: CGFloat, _ v: CGFloat) {
+        tick &+= 1
         guard !settling else { return }
         let step = dx < 0 ? 1 : -1
         // Where the swipe would land with its speed: a short flick counts as much as a long drag.
         let sameWay = v == 0 || (v < 0) == (dx < 0)
         let projected = abs(dx) + (sameWay ? abs(v) * 0.15 : 0)
         let commit = abs(dx) > 12 && projected > min(width * 0.2, 90)
-        swipeLog.notice("pager end dx=\(dx, privacy: .public) v=\(v, privacy: .public) w=\(width, privacy: .public) projected=\(projected, privacy: .public) commit=\(commit, privacy: .public)")
         guard commit, let next = neighbour(step) else {
             if commit {
                 NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)

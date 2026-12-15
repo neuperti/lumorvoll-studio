@@ -129,6 +129,20 @@ struct ContentScreen: View {
         return ScrollView(.horizontal, showsIndicators: false) {
             GlassEffectContainer(spacing: 6) {
                 HStack(spacing: 6) {
+                    let allOn = kind == nil
+                    Button {
+                        withAnimation(.smooth(duration: 0.3)) { kind = nil }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: allChipSymbol)
+                            Text("All").font(.callout.weight(allOn ? .semibold : .regular))
+                            Text("\(store.rows.count)").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 11).padding(.vertical, 6)
+                    }
+                    .buttonStyle(.plain)
+                    .glassEffect(allOn ? .regular.tint(Brand.teal.opacity(0.55)) : .regular, in: .capsule)
+                    .help("All kinds")
                     ForEach(kinds, id: \.self) { k in
                         let on = kind == k
                         Button {

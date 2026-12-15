@@ -158,7 +158,7 @@ struct FormatsScreen: View {
         .pagerPage()
         .safeAreaInset(edge: .top) {
             ScrollView(.horizontal, showsIndicators: false) {
-                GlassChips(options: FormatsFilter.allCases, selection: filterBinding) { f in
+                GlassChips(options: FormatsFilter.allCases, selection: filterBinding, symbol: { $0 == .all ? allChipSymbol : nil }) { f in
                     "\(f.title) \(store.count(f))"
                 }
                 .padding(.horizontal, 10)

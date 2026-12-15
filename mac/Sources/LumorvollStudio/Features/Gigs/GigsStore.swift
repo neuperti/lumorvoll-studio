@@ -4,9 +4,10 @@ import Observation
 // MARK: - Filters
 
 enum GigsFilter: String, CaseIterable, Hashable {
-    case upcoming, past, cancelled
+    case all, upcoming, past, cancelled
     var title: String {
         switch self {
+        case .all: return "All"
         case .upcoming: return "Upcoming"
         case .past: return "Past"
         case .cancelled: return "Cancelled"
@@ -274,6 +275,13 @@ final class GigsStore {
 
     private func sorted(_ list: [Gig], for f: GigsFilter) -> [Gig] {
         switch f {
+        case .all:
+            return list.sorted { a, b in
+                if a.date != b.date { return a.date > b.date }
+                let sa = a.startTime ?? "", sb = b.startTime ?? ""
+                if sa != sb { return sa > sb }
+                return a.id < b.id
+            }
         case .upcoming:
             return list.filter { $0.gigsIsUpcoming(today) }.sorted { a, b in
                 if a.date != b.date { return a.date < b.date }

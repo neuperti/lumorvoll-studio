@@ -3,10 +3,11 @@ import Observation
 
 /// The four lists of the Video ideas dashboard.
 enum IdeasSection: String, CaseIterable, Hashable, Identifiable {
-    case pinned, new, backlog, archive
+    case all, pinned, new, backlog, archive
     var id: String { rawValue }
     var title: String {
         switch self {
+        case .all: return "All"
         case .pinned: return "Pinned"
         case .new: return "New"
         case .backlog: return "Backlog"
@@ -126,12 +127,17 @@ final class IdeasStore {
         return .backlog
     }
 
-    func count(_ s: IdeasSection) -> Int { items.filter { section(of: $0) == s }.count }
+    /// "All" is every idea except the archive.
+    private func isIn(_ i: Idea, _ s: IdeasSection) -> Bool {
+        s == .all ? section(of: i) != .archive : section(of: i) == s
+    }
+
+    func count(_ s: IdeasSection) -> Int { items.filter { isIn($0, s) }.count }
 
     var visible: [Idea] {
         let q = query.trimmingCharacters(in: .whitespaces)
         let list = items.filter { i in
-            guard section(of: i) == section else { return false }
+            guard isIn(i, section) else { return false }
             if q.isEmpty { return true }
             if i.title.localizedCaseInsensitiveContains(q) { return true }
             if let t = i.titleEn, t.localizedCaseInsensitiveContains(q) { return true }

@@ -2,7 +2,7 @@ import SwiftUI
 import Observation
 
 enum FormatsFilter: String, CaseIterable, Hashable {
-    case open, interesting, all, pinned
+    case all, open, interesting, pinned
     var title: String {
         switch self {
         case .open: return "Open"

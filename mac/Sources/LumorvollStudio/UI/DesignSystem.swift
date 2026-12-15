@@ -130,11 +130,14 @@ struct GlassChips<T: Hashable>: View {
     let options: [T]
     @Binding var selection: T
     let label: (T) -> String
+    var symbol: (T) -> String? = { _ in nil }
     @Namespace private var ns
 
-    init(options: [T], selection: Binding<T>, label: @escaping (T) -> String) {
+    init(options: [T], selection: Binding<T>, symbol: @escaping (T) -> String? = { _ in nil },
+         label: @escaping (T) -> String) {
         self.options = options
         self._selection = selection
+        self.symbol = symbol
         self.label = label
     }
 
@@ -146,9 +149,12 @@ struct GlassChips<T: Hashable>: View {
                     Button {
                         withAnimation(.smooth(duration: 0.3)) { selection = opt }
                     } label: {
-                        Text(label(opt))
-                            .font(.callout.weight(on ? .semibold : .regular))
-                            .padding(.horizontal, 12).padding(.vertical, 6)
+                        HStack(spacing: 5) {
+                            if let s = symbol(opt) { Image(systemName: s) }
+                            Text(label(opt))
+                        }
+                        .font(.callout.weight(on ? .semibold : .regular))
+                        .padding(.horizontal, 12).padding(.vertical, 6)
                     }
                     .buttonStyle(.plain)
                     .glassEffect(on ? .regular.tint(Brand.teal.opacity(0.55)) : .regular, in: .capsule)
@@ -254,6 +260,9 @@ struct SkeletonList: View {
         .phaseAnimator([0.45, 1.0]) { v, phase in v.opacity(phase) } animation: { _ in .easeInOut(duration: 0.9) }
     }
 }
+
+/// SF Symbol of the "All" chip at the left of every filter row (Σ).
+let allChipSymbol = "sum"
 
 // MARK: - Layout
 
