@@ -28,9 +28,10 @@ func contentBuildRows(_ content: [ContentItem], _ posts: [APIPost]) -> [ContentR
     }
 }
 
-func contentFilterSort(_ rows: [ContentRow], query: String, sort: ContentSort, singlePlatform: Bool) -> [ContentRow] {
+func contentFilterSort(_ rows: [ContentRow], query: String, sort: ContentSort, singlePlatform: Bool, kind: String? = nil) -> [ContentRow] {
     let q = query.trimmingCharacters(in: .whitespaces)
     var out = rows
+    if let kind { out = out.filter { ContentKind.of($0.item.kind) == kind } }
     if singlePlatform { out = out.filter { $0.platforms.count == 1 } }
     if !q.isEmpty { out = out.filter { $0.item.title.localizedCaseInsensitiveContains(q) } }
     switch sort {

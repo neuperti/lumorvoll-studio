@@ -92,25 +92,51 @@ struct ContentItem: Codable, Hashable, Identifiable, Sendable {
     var kindLabel: String { ContentKind.label(kind) }
 }
 
+/// What a content item is and where it should end up (upload plan, Dec 2026; same as the Android app's ContentKind):
+/// shorts = YouTube + Instagram + mirrors Dailymotion, Pixelfed, Loops (+ Mastodon boost); long videos = YouTube + PeerTube +
+/// Dailymotion (+ Mastodon); carousels = Instagram + Pixelfed (+ Mastodon); posts have no fixed set. "text" counts as post.
 enum ContentKind {
-    static let all = ["short", "long", "carousel", "text", "other"]
-    static func label(_ k: String?) -> String {
+    static let all = ["short", "long", "carousel", "post", "other"]
+
+    static func of(_ k: String?) -> String {
         switch k {
+        case "short", "long", "carousel": return k!
+        case "post", "text": return "post"
+        default: return "other"
+        }
+    }
+    static func label(_ k: String?) -> String {
+        switch of(k) {
         case "short": return "Short"
-        case "long": return "Long"
+        case "long": return "Long video"
         case "carousel": return "Carousel"
-        case "text": return "Text"
+        case "post": return "Post"
         default: return "Other"
         }
     }
     static func symbol(_ k: String?) -> String {
-        switch k {
-        case "short": return "rectangle.portrait.on.rectangle.portrait"
-        case "long": return "play.rectangle"
+        switch of(k) {
+        case "short": return "iphone"
+        case "long": return "play.tv"
         case "carousel": return "square.stack"
-        case "text": return "text.alignleft"
-        default: return "square.dashed"
+        case "post": return "photo"
+        default: return "info.circle"
         }
+    }
+    /// Platforms the kind is expected on, in display order.
+    static func expected(_ k: String?) -> [String] {
+        switch of(k) {
+        case "short": return ["youtube", "instagram", "dailymotion", "pixelfed", "loops", "mastodon"]
+        case "long": return ["youtube", "peertube", "dailymotion", "mastodon"]
+        case "carousel": return ["instagram", "pixelfed", "mastodon"]
+        default: return []
+        }
+    }
+    /// Where the item is (expected order first), then where it should be but isn't yet (false).
+    static func platformsWithMissing(_ k: String?, present: [String]) -> [(key: String, present: Bool)] {
+        let exp = expected(k)
+        let on = exp.filter { present.contains($0) } + present.filter { !exp.contains($0) }
+        return on.map { (key: $0, present: true) } + exp.filter { !present.contains($0) }.map { (key: $0, present: false) }
     }
 }
 

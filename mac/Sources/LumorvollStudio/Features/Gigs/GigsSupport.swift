@@ -1,5 +1,4 @@
 import SwiftUI
-import MapKit
 import CoreLocation
 
 // MARK: - Organisers
@@ -165,93 +164,22 @@ func gigsMapQuery(address: String?, name: String?, city: String?) -> String? {
     return c.isEmpty ? n : n + ", " + c
 }
 
-enum GigsGeoResult {
-    case found(CLLocationCoordinate2D)
-    case notFound
-}
-
-/// Address to coordinates with CLGeocoder, once per address (kept in memory for the session).
-@MainActor
-final class GigsGeocoder {
-    static let shared = GigsGeocoder()
-    private var cache: [String: GigsGeoResult] = [:]
-
-    func find(_ query: String) async -> GigsGeoResult {
-        let key = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if let hit = cache[key] { return hit }
-        do {
-            let marks = try await CLGeocoder().geocodeAddressString(query)
-            if let c = marks.first?.location?.coordinate {
-                cache[key] = .found(c)
-                return .found(c)
-            }
-            cache[key] = .notFound
-            return .notFound
-        } catch {
-            if let e = error as? CLError, e.code == .geocodeFoundNoResult { cache[key] = .notFound }
-            return .notFound
-        }
-    }
-}
-
-/// A real map with a marker for [query], plus an "Open in Maps" button.
+/// Opens the place in Google Maps. No map preview (Luca, 15 Dec 2026), only this button, like the Android app.
 struct GigsMapCard: View {
     let query: String
     let title: String
     @Environment(\.openURL) private var openURL
-    @State private var result: GigsGeoResult?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            mapArea
-                .frame(height: 190)
-                .clipShape(.rect(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.separator.opacity(0.6), lineWidth: 0.5))
-            Button { openInMaps() } label: {
-                Label("Open in Maps", systemImage: "map")
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+        Button {
+            var c = URLComponents(string: "https://www.google.com/maps/search/")!
+            c.queryItems = [URLQueryItem(name: "api", value: "1"), URLQueryItem(name: "query", value: query)]
+            if let u = c.url { openURL(u) }
+        } label: {
+            Label("Open in Google Maps", systemImage: "arrow.triangle.turn.up.right.diamond")
         }
-        .task(id: query) {
-            result = nil
-            result = await GigsGeocoder.shared.find(query)
-        }
-    }
-
-    @ViewBuilder private var mapArea: some View {
-        if let r = result {
-            switch r {
-            case .found(let c):
-                Map(initialPosition: .region(MKCoordinateRegion(center: c, span: MKCoordinateSpan(latitudeDelta: 0.008, longitudeDelta: 0.008))),
-                    interactionModes: []) {
-                    Marker(title, coordinate: c)
-                }
-                .id(query)
-            case .notFound:
-                placeholder(text: "No map for this address", symbol: "mappin.slash")
-            }
-        } else {
-            ZStack {
-                Rectangle().fill(.quaternary)
-                ProgressView()
-            }
-        }
-    }
-
-    private func placeholder(text: String, symbol: String) -> some View {
-        ZStack {
-            Rectangle().fill(.quaternary)
-            VStack(spacing: 6) {
-                Image(systemName: symbol).font(.title2)
-                Text(text).font(.caption)
-            }
-            .foregroundStyle(.secondary)
-        }
-    }
-
-    private func openInMaps() {
-        let enc = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? query
-        if let u = URL(string: "maps://?q=" + enc) { openURL(u) }
+        .buttonStyle(.glass)
+        .controlSize(.small)
+        .help("Open \(title) in Google Maps")
     }
 }

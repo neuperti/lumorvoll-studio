@@ -72,3 +72,16 @@ extension Color {
         })
     }
 }
+
+extension ContentKind {
+    /// Colour per kind so shorts, long videos, carousels and posts tell apart at a glance.
+    static func color(_ k: String?) -> Color {
+        switch of(k) {
+        case "short": return Color(light: Color(hex: 0xD63FB8), dark: Color(hex: 0xE06FCA))
+        case "long": return Color(light: Color(hex: 0x00897B), dark: Color(hex: 0x40A79C))
+        case "carousel": return Color(light: Color(hex: 0xB86F00), dark: Color(hex: 0xE8A740))
+        case "post": return Color(light: Color(hex: 0x5C6BC0), dark: Color(hex: 0x8590D0))
+        default: return Color(light: Color(hex: 0x607D8B), dark: Color(hex: 0x9AACB5))
+        }
+    }
+}

@@ -9,6 +9,7 @@ struct ContentScreen: View {
     @State private var query = ""
     @State private var sort: ContentSort = .newest
     @State private var singlePlatform = false
+    @State private var kind: String?
     @State private var selection = Set<Int>()
     @State private var showHidden = false
 
@@ -30,7 +31,7 @@ struct ContentScreen: View {
     }
 
     private var visibleRows: [ContentRow] {
-        contentFilterSort(store.rows, query: query, sort: sort, singlePlatform: singlePlatform)
+        contentFilterSort(store.rows, query: query, sort: sort, singlePlatform: singlePlatform, kind: kind)
     }
 
     private var main: some View {
@@ -109,23 +110,48 @@ struct ContentScreen: View {
         .animation(.smooth, value: selection.count > 1)
     }
 
-    @ViewBuilder
+    private var kindCounts: [String: Int] {
+        Dictionary(grouping: store.rows, by: { ContentKind.of($0.item.kind) }).mapValues(\.count)
+    }
+
+    /// Kind filter (tap again to show all) plus the single-platform chip, floating in Liquid Glass above the list.
     private var filterChips: some View {
-        if singlePlatform {
-            HStack {
-                Button {
-                    withAnimation(.smooth) { singlePlatform = false }
-                } label: {
-                    Label("Single platform", systemImage: "xmark")
-                        .font(.callout.weight(.medium))
-                        .padding(.horizontal, 12).padding(.vertical, 6)
+        let counts = kindCounts
+        let kinds = ContentKind.all.filter { (counts[$0] ?? 0) > 0 || kind == $0 }
+        return ScrollView(.horizontal, showsIndicators: false) {
+            GlassEffectContainer(spacing: 6) {
+                HStack(spacing: 6) {
+                    ForEach(kinds, id: \.self) { k in
+                        let on = kind == k
+                        Button {
+                            withAnimation(.smooth(duration: 0.3)) { kind = on ? nil : k }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: ContentKind.symbol(k)).foregroundStyle(on ? Color.primary : ContentKind.color(k))
+                                Text(ContentKind.label(k)).font(.callout.weight(on ? .semibold : .regular))
+                                Text("\(counts[k] ?? 0)").font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 11).padding(.vertical, 6)
+                        }
+                        .buttonStyle(.plain)
+                        .glassEffect(on ? .regular.tint(ContentKind.color(k).opacity(0.45)) : .regular, in: .capsule)
+                        .help(on ? "Show all kinds" : "Only \(ContentKind.label(k).lowercased())s")
+                    }
+                    if singlePlatform {
+                        Button {
+                            withAnimation(.smooth) { singlePlatform = false }
+                        } label: {
+                            Label("Single platform", systemImage: "xmark")
+                                .font(.callout.weight(.medium))
+                                .padding(.horizontal, 12).padding(.vertical, 6)
+                        }
+                        .buttonStyle(.plain)
+                        .glassEffect(.regular.tint(Brand.teal.opacity(0.5)), in: .capsule)
+                        .help("Items whose posts all sit on one platform: candidates for merging")
+                    }
                 }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.tint(Brand.teal.opacity(0.5)), in: .capsule)
-                .help("Items whose posts all sit on one platform: candidates for merging")
-                Spacer()
+                .padding(.horizontal, 12).padding(.vertical, 6)
             }
-            .padding(.horizontal, 12).padding(.vertical, 6)
         }
     }
 
@@ -137,9 +163,12 @@ struct ContentScreen: View {
             } else if store.rows.isEmpty {
                 ContentUnavailableView("No content yet", systemImage: "square.grid.2x2",
                                        description: Text("Posts show up here once the server has collected them."))
-            } else if singlePlatform && query.isEmpty {
+            } else if singlePlatform && query.isEmpty && kind == nil {
                 ContentUnavailableView("Nothing on a single platform", systemImage: "square.on.square",
                                        description: Text("Every content item has posts on more than one platform."))
+            } else if query.isEmpty {
+                ContentUnavailableView("Nothing here", systemImage: "line.3.horizontal.decrease",
+                                       description: Text("No \(kind.map { ContentKind.label($0).lowercased() } ?? "content") matches these filters."))
             } else {
                 ContentUnavailableView.search(text: query)
             }
@@ -210,16 +239,28 @@ private struct ContentRowView: View {
     let row: ContentRow
 
     var body: some View {
+        let k = row.item.kind
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
+            ContentKindTile(kind: k)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(ContentKind.label(k).uppercased())
+                    .font(.caption2.weight(.bold))
+                    .tracking(0.8)
+                    .foregroundStyle(ContentKind.color(k))
                 Text(row.item.title)
                     .font(.body.weight(.semibold))
                     .lineLimit(2)
-                HStack(spacing: 10) {
-                    Label(row.item.kindLabel, systemImage: ContentKind.symbol(row.item.kind))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    PlatformRow(keys: row.platforms, size: 13)
+                HStack(spacing: 6) {
+                    ForEach(ContentKind.platformsWithMissing(k, present: row.platforms), id: \.key) { p in
+                        if p.present {
+                            PlatformGlyph(key: p.key, size: 13)
+                        } else {
+                            PlatformGlyph(key: p.key, size: 13, tinted: false)
+                                .opacity(0.25)
+                                .accessibilityLabel("\(Platform.name(p.key)): not yet")
+                                .help("Not on \(Platform.name(p.key)) yet")
+                        }
+                    }
                 }
             }
             Spacer(minLength: 8)
@@ -232,6 +273,24 @@ private struct ContentRowView: View {
         }
         .padding(.vertical, 6)
         .contentShape(Rectangle())
+    }
+}
+
+/// Rounded tile in the kind's colour with its symbol.
+struct ContentKindTile: View {
+    let kind: String?
+    var size: CGFloat = 40
+    var body: some View {
+        let c = ContentKind.color(kind)
+        RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+            .fill(c.opacity(0.16))
+            .frame(width: size, height: size)
+            .overlay {
+                Image(systemName: ContentKind.symbol(kind))
+                    .font(.system(size: size * 0.45, weight: .medium))
+                    .foregroundStyle(c)
+            }
+            .accessibilityLabel(ContentKind.label(kind))
     }
 }
 
