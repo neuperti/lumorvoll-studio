@@ -190,7 +190,7 @@ struct GigsScreen: View {
 
     @ViewBuilder private var detailPane: some View {
         if let g = store.gig(id: selection) {
-            GigsDetail(gig: g, today: store.today)
+            GigsDetail(gig: g, today: store.today, onEdit: { editTarget = GigsEditTarget(gig: g) })
                 .id(g.id)
         } else {
             ZStack {
@@ -300,83 +300,112 @@ private struct GigsInfoCard<Content: View>: View {
 private struct GigsDetail: View {
     let gig: Gig
     let today: String
+    let onEdit: () -> Void
     @Environment(\.openURL) private var openURL
+    @State private var showMore = false
 
     var body: some View {
         ZStack {
             AmbientBackground()
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 18) {
                     hero
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], alignment: .leading, spacing: 14) {
-                        cards
+                    actions
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 12, alignment: .top)],
+                              alignment: .leading, spacing: 12) {
+                        essentials
                     }
+                    more
                 }
                 .padding(24)
-                .frame(maxWidth: 1000, alignment: .leading)
+                .frame(maxWidth: 900, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
             .scrollEdgeEffectStyle(.soft, for: .top)
         }
     }
 
-    // MARK: Hero
-
+    private var isPast: Bool { (gig.endDate ?? gig.date) < today }
     private var accent: Color { GigsOrganizer.of(gig)?.color ?? Brand.teal }
 
+    private func nonEmpty(_ s: String?) -> String? {
+        let t = (s ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? nil : t
+    }
+
+    // MARK: Hero: when, what, where
+
     private var hero: some View {
-        HStack(alignment: .top, spacing: 22) {
+        HStack(alignment: .top, spacing: 20) {
             dateBlock
-            VStack(alignment: .leading, spacing: 8) {
-                Text(gig.title)
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
-                    .strikethrough(gig.gigsIsCancelled)
-                    .textSelection(.enabled)
-                Text(dateLine).font(.title3).foregroundStyle(.secondary)
-                if let name = GigsOrganizer.name(of: gig) {
-                    HStack(spacing: 8) {
-                        if let o = GigsOrganizer.of(gig) { GigsOrganizerLogo(organizer: o, size: 26) }
-                        Text("by \(name)").foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text(whenLine)
+                        .font(.system(.title3, design: .rounded, weight: .semibold))
+                        .foregroundStyle(isPast ? Color.secondary : Color.primary)
+                    if let r = relative {
+                        Text(r)
+                            .font(.callout.weight(.semibold))
+                            .padding(.horizontal, 8).padding(.vertical, 2)
+                            .background((isPast ? Color.gray : accent).opacity(isPast ? 0.18 : 0.3), in: .capsule)
+                            .foregroundStyle(isPast ? Color.secondary : Color.primary)
                     }
                 }
-                HStack(spacing: 6) {
-                    if let ty = gig.type, !ty.isEmpty { GigsTypePill(text: ty) }
-                    GigsStatusPill(status: gig.status ?? "confirmed")
-                    Image(systemName: gig.isPublic ? "globe" : "lock.fill").foregroundStyle(.secondary)
+                Text(gig.title)
+                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .strikethrough(gig.gigsIsCancelled)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let p = placeLine {
+                    Label(p, systemImage: "mappin.and.ellipse").font(.title3).foregroundStyle(.secondary)
                 }
+                HStack(spacing: 8) {
+                    if let name = GigsOrganizer.name(of: gig) {
+                        if let o = GigsOrganizer.of(gig) { GigsOrganizerLogo(organizer: o, size: 22) }
+                        Text(name).foregroundStyle(.secondary)
+                    }
+                    if let ty = nonEmpty(gig.type) { GigsTypePill(text: ty) }
+                    if gig.status != nil && gig.status != "confirmed" { GigsStatusPill(status: gig.status ?? "confirmed") }
+                    Label(gig.isPublic ? "Public" : "Private", systemImage: gig.isPublic ? "globe" : "lock.fill")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .help(gig.isPublic ? "Shown on your website, synced to calendar and Obsidian" : "Only visible here")
+                }
+                .padding(.top, 2)
             }
             Spacer(minLength: 0)
         }
+        .opacity(isPast ? 0.7 : 1)
     }
 
     private var dateBlock: some View {
         let d = gig.day
         return VStack(spacing: 0) {
             Text(d.map { GigsDates.dayNumber($0) } ?? "?")
-                .font(.system(size: 64, weight: .heavy, design: .rounded))
+                .font(.system(size: 56, weight: .heavy, design: .rounded))
                 .monospacedDigit()
             Text(d.map { GigsDates.weekday($0) } ?? "")
-                .font(.system(size: 14, weight: .bold))
+                .font(.system(size: 13, weight: .bold))
                 .tracking(1.5)
         }
-        .foregroundStyle(GigsOrganizer.of(gig)?.onColor ?? Color.white)
-        .frame(width: 112, height: 112)
-        .background(accent.gradient, in: .rect(cornerRadius: 28))
-        .shadow(color: accent.opacity(0.35), radius: 14, y: 6)
+        .foregroundStyle(isPast ? Color.secondary : (GigsOrganizer.of(gig)?.onColor ?? Color.white))
+        .frame(width: 100, height: 100)
+        .background(isPast ? AnyShapeStyle(.quaternary) : AnyShapeStyle(accent.gradient), in: .rect(cornerRadius: 24))
+        .shadow(color: isPast ? .clear : accent.opacity(0.35), radius: 12, y: 5)
     }
 
-    private var dateLine: String {
+    /// "Tuesday, 17 December · 19:00 – 21:00"
+    private var whenLine: String {
         guard let d = gig.day else { return gig.date }
-        var days = GigsDates.long(d)
-        if let last = gig.lastDay, last != d { days += " – " + GigsDates.long(last) }
-        return days
+        var s = GigsDates.long(d)
+        if let last = gig.lastDay, last != d { s += " – " + GigsDates.long(last) }
+        if let t = timeRange { s += " · " + t }
+        return s
     }
 
-    // MARK: Cards
-
-    private func nonEmpty(_ s: String?) -> String? {
-        let t = (s ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return t.isEmpty ? nil : t
+    private var relative: String? {
+        if isPast { return "Past" }
+        guard let n = FormatsText.daysUntil(gig.date, today: today) else { return nil }
+        return FormatsText.countdown(max(n, 0))
     }
 
     private var timeRange: String? {
@@ -387,40 +416,54 @@ private struct GigsDetail: View {
         return nil
     }
 
-    @ViewBuilder private var cards: some View {
-        GigsInfoCard(symbol: "clock", title: "Time") {
-            Text(timeRange ?? "All day / no time set").font(.title3.weight(.medium)).monospacedDigit()
-            if let ed = ISODate.day(gig.endDate), ed != gig.day {
-                Text("Until " + GigsDates.short(ed)).foregroundStyle(.secondary)
+    private var placeLine: String? {
+        let parts = [nonEmpty(gig.venue), nonEmpty(gig.city)].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+
+    // MARK: Actions
+
+    private var mapQuery: String? { gigsMapQuery(address: gig.address, name: gig.venue, city: gig.city) }
+
+    private var actions: some View {
+        HStack(spacing: 10) {
+            if let q = mapQuery {
+                Button { openMaps(q) } label: { Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond") }
+                    .help("Open the venue in Google Maps")
+            }
+            if let l = nonEmpty(gig.link), let u = URL(string: l) {
+                Button { openURL(u) } label: { Label("Event page", systemImage: "safari") }
+                    .help(l)
+            }
+            Button(action: onEdit) { Label("Edit", systemImage: "pencil") }
+                .help("Edit this gig")
+            Spacer(minLength: 0)
+        }
+        .buttonStyle(.glass)
+        .controlSize(.large)
+    }
+
+    private func openMaps(_ q: String) {
+        var c = URLComponents(string: "https://www.google.com/maps/search/")!
+        c.queryItems = [URLQueryItem(name: "api", value: "1"), URLQueryItem(name: "query", value: q)]
+        if let u = c.url { openURL(u) }
+    }
+
+    // MARK: Essentials: only what you need on the day, only when set
+
+    @ViewBuilder private var essentials: some View {
+        if let a = nonEmpty(gig.address) {
+            GigsInfoCard(symbol: "mappin.and.ellipse", title: "Address") {
+                if let v = nonEmpty(gig.venue) { Text(v).font(.headline) }
+                Text(a).foregroundStyle(.secondary).textSelection(.enabled)
             }
         }
-        venueCard
-        hotelCard
-        if let name = GigsOrganizer.name(of: gig) {
-            GigsInfoCard(symbol: "person.2", title: "Organiser") {
-                HStack(spacing: 8) {
-                    if let o = GigsOrganizer.of(gig) { GigsOrganizerLogo(organizer: o, size: 28) }
-                    Text(name).font(.title3.weight(.medium))
-                }
-            }
-        }
-        if let ty = nonEmpty(gig.type) {
-            GigsInfoCard(symbol: "tag", title: "Type") { Text(ty.capitalized).font(.title3.weight(.medium)) }
-        }
-        GigsInfoCard(symbol: "checkmark.seal", title: "Status") {
-            GigsStatusPill(status: gig.status ?? "confirmed")
-        }
-        GigsInfoCard(symbol: gig.isPublic ? "globe" : "lock", title: "Visibility") {
-            Text(gig.isPublic ? "Public" : "Private").font(.title3.weight(.medium))
-            Text(gig.isPublic ? "Shown on your website, synced to calendar and Obsidian" : "Only visible here")
-                .font(.callout).foregroundStyle(.secondary)
-        }
-        if let l = nonEmpty(gig.link) {
-            GigsInfoCard(symbol: "link", title: "Link") {
-                if let u = URL(string: l) {
-                    Link(destination: u) { Text(shortLink(l)).lineLimit(2) }
-                } else {
-                    Text(l).textSelection(.enabled)
+        if nonEmpty(gig.hotel) != nil || nonEmpty(gig.hotelAddress) != nil {
+            GigsInfoCard(symbol: "bed.double", title: "Hotel") {
+                Text(nonEmpty(gig.hotel) ?? "Hotel").font(.headline)
+                if let a = nonEmpty(gig.hotelAddress) { Text(a).foregroundStyle(.secondary).textSelection(.enabled) }
+                if let q = gigsMapQuery(address: gig.hotelAddress, name: gig.hotel, city: gig.city) {
+                    GigsMapCard(query: q, title: nonEmpty(gig.hotel) ?? "Hotel").padding(.top, 2)
                 }
             }
         }
@@ -429,55 +472,47 @@ private struct GigsDetail: View {
                 Text(gigsLinkified(c)).textSelection(.enabled)
             }
         }
-        if let n = nonEmpty(gig.notes) {
-            GigsInfoCard(symbol: "note.text", title: "Notes") {
-                Text(gigsLinkified(n)).textSelection(.enabled)
-            }
-        }
-        if let s = nonEmpty(gig.source) {
-            GigsInfoCard(symbol: "tray.and.arrow.down", title: "Source") { Text(s) }
-        }
-        if let u = nonEmpty(gig.uid) {
-            GigsInfoCard(symbol: "number", title: "UID") {
-                Text(u).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-            }
-        }
     }
 
-    @ViewBuilder private var venueCard: some View {
-        let q = gigsMapQuery(address: gig.address, name: gig.venue, city: gig.city)
-        let name = nonEmpty(gig.venue)
-        let address = nonEmpty(gig.address)
-        let city = nonEmpty(gig.city)
-        if name != nil || address != nil || city != nil {
-            GigsInfoCard(symbol: "mappin.and.ellipse", title: "Venue") {
-                if let name { Text(name).font(.title3.weight(.medium)) }
-                if let address { Text(address).foregroundStyle(.secondary).textSelection(.enabled) }
-                if let city, !(address ?? "").localizedCaseInsensitiveContains(city) {
-                    Text(city).foregroundStyle(.secondary)
+    // MARK: Everything else, tucked away
+
+    private var moreFields: [(String, String)] {
+        var out: [(String, String)] = []
+        if let n = nonEmpty(gig.notes) { out.append(("Notes", n)) }
+        if let l = nonEmpty(gig.link) { out.append(("Link", l)) }
+        if let s = nonEmpty(gig.source) { out.append(("Source", s)) }
+        if let u = nonEmpty(gig.uid) { out.append(("ID", u)) }
+        if gig.updatedAt != nil { out.append(("Updated", Fmt.dateTime(gig.updatedAt) + (gig.updatedBy.map { " by \($0)" } ?? ""))) }
+        if gig.createdAt != nil { out.append(("Created", Fmt.dateTime(gig.createdAt))) }
+        return out
+    }
+
+    @ViewBuilder private var more: some View {
+        let rows = moreFields
+        if !rows.isEmpty {
+            DisclosureGroup(isExpanded: $showMore) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(rows, id: \.0) { row in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(row.0).foregroundStyle(.tertiary).frame(width: 64, alignment: .leading)
+                            Text(gigsLinkified(row.1))
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
                 }
-                if let q { GigsMapCard(query: q, title: name ?? "Venue").padding(.top, 4) }
+                .font(.callout)
+                .padding(.top, 8)
+            } label: {
+                HStack(spacing: 6) {
+                    Text("More details").font(.callout.weight(.medium))
+                    Text(rows.map(\.0).joined(separator: ", ")).font(.caption).foregroundStyle(.tertiary).lineLimit(1)
+                }
+                .foregroundStyle(.secondary)
             }
+            .padding(14)
+            .background(.background.secondary.opacity(0.5), in: .rect(cornerRadius: 16))
         }
-    }
-
-    @ViewBuilder private var hotelCard: some View {
-        let hotel = nonEmpty(gig.hotel)
-        let address = nonEmpty(gig.hotelAddress)
-        if hotel != nil || address != nil {
-            let q = gigsMapQuery(address: gig.hotelAddress, name: gig.hotel, city: gig.city)
-            GigsInfoCard(symbol: "bed.double", title: "Hotel") {
-                Text(hotel ?? "Hotel").font(.title3.weight(.medium))
-                if let address { Text(address).foregroundStyle(.secondary).textSelection(.enabled) }
-                if let q { GigsMapCard(query: q, title: hotel ?? "Hotel").padding(.top, 4) }
-            }
-        }
-    }
-
-    private func shortLink(_ l: String) -> String {
-        var s = l
-        for p in ["https://", "http://", "www."] where s.hasPrefix(p) { s.removeFirst(p.count) }
-        while s.hasSuffix("/") { s.removeLast() }
-        return s
     }
 }

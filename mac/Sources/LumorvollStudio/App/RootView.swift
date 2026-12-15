@@ -38,6 +38,8 @@ struct RootView: View {
         .task(id: model.refreshTick) {
             await model.loadOverview()
             await refreshBadges()
+            // Load comments in the background so the Comments screen opens with them already there.
+            await CommentsStore.shared.load(api: model.api)
         }
         .task {
             // Keep the sidebar badges fresh.

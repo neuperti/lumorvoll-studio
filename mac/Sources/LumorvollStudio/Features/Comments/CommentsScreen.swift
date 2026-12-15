@@ -3,6 +3,8 @@ import SwiftUI
 struct CommentsScreen: View {
     @Environment(AppModel.self) private var model
     @State private var store = CommentsStore.shared
+    /// Still loading after 12 s: offer Retry instead of skeleton rows forever.
+    @State private var slow = false
 
     var body: some View {
         Group {
@@ -15,6 +17,12 @@ struct CommentsScreen: View {
         .navigationTitle("Comments")
         .navigationSubtitle(subtitle)
         .task(id: model.refreshTick) { await store.load(api: model.api) }
+        .task(id: store.state) {
+            slow = false
+            guard store.state == .loading || store.state == .idle, store.comments.isEmpty else { return }
+            try? await Task.sleep(for: .seconds(12))
+            if !Task.isCancelled, store.comments.isEmpty { slow = true }
+        }
         .task(id: store.hasInFlight) {
             guard store.hasInFlight else { return }
             while !Task.isCancelled {
@@ -119,8 +127,19 @@ struct CommentsScreen: View {
     }
 
     @ViewBuilder private var listBody: some View {
-        if store.state == .loading && store.comments.isEmpty {
-            VStack(spacing: 0) { SkeletonList(); Spacer(minLength: 0) }
+        if (store.state == .loading || store.state == .idle) && store.comments.isEmpty {
+            VStack(spacing: 12) {
+                if slow {
+                    VStack(spacing: 8) {
+                        Text("The server is taking longer than usual.").font(.callout).foregroundStyle(.secondary)
+                        Button("Try again") { Task { await store.load(api: model.api) } }
+                            .buttonStyle(.bordered)
+                    }
+                    .padding(.top, 16)
+                }
+                SkeletonList()
+                Spacer(minLength: 0)
+            }
         } else if store.visible.isEmpty {
             ContentUnavailableView(store.unansweredOnly ? "All caught up" : "No comments",
                                    systemImage: "bubble.left.and.bubble.right",

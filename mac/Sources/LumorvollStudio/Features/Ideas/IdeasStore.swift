@@ -16,6 +16,90 @@ enum IdeasSection: String, CaseIterable, Hashable, Identifiable {
     }
 }
 
+/// The board's columns, in pipeline order. Each maps to one server board value and one board action
+/// (the server sets the target state whatever the current one is).
+enum IdeaStage: String, CaseIterable, Hashable, Identifiable {
+    case inbox, backlog, pinned, archive
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .inbox: return "Inbox"
+        case .backlog: return "Backlog"
+        case .pinned: return "Pinned"
+        case .archive: return "Archive"
+        }
+    }
+
+    /// One line under the column title: what being here means.
+    var explanation: String {
+        switch self {
+        case .inbox: return "New from the research run or added by you, not sorted yet."
+        case .backlog: return "Worth keeping, but not now."
+        case .pinned: return "Your shortlist: the ideas you'll make next."
+        case .archive: return "Set aside. Drag back out any time."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .inbox: return "tray"
+        case .backlog: return "tray.full"
+        case .pinned: return "pin"
+        case .archive: return "archivebox"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .inbox: return Color(red: 0.18, green: 0.44, blue: 0.93)
+        case .backlog: return .orange
+        case .pinned: return Brand.teal
+        case .archive: return .gray
+        }
+    }
+
+    /// POST /v1/ideas/board action that puts an idea here.
+    var action: String {
+        switch self {
+        case .inbox: return "unpin"
+        case .backlog: return "backlog"
+        case .pinned: return "pin"
+        case .archive: return "discard"
+        }
+    }
+
+    static func of(_ i: Idea) -> IdeaStage {
+        switch i.boardState {
+        case "pinned": return .pinned
+        case "backlogged": return .backlog
+        case "discarded": return .archive
+        default: return .inbox
+        }
+    }
+
+    /// The column one step to the left (-1) or right (+1), if any.
+    func neighbour(_ step: Int) -> IdeaStage? {
+        let all = Self.allCases
+        guard let i = all.firstIndex(of: self), all.indices.contains(i + step) else { return nil }
+        return all[i + step]
+    }
+}
+
+/// Order of the cards inside each column.
+enum IdeasBoardSort: String, CaseIterable, Identifiable {
+    case newest, oldest, score, title
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .newest: return "Newest first"
+        case .oldest: return "Oldest first"
+        case .score: return "Highest score"
+        case .title: return "Title A–Z"
+        }
+    }
+}
+
 /// Editable fields of an idea.
 struct IdeasDraft {
     var title = ""
@@ -149,6 +233,48 @@ final class IdeasStore {
         return list.sorted { ($0.addedAt ?? $0.createdAt ?? "") > ($1.addedAt ?? $1.createdAt ?? "") }
     }
 
+    // MARK: Board columns
+
+    /// Added since the previous visit (the blue badge counts the same ideas).
+    func isNew(_ i: Idea) -> Bool {
+        guard i.boardState == "none", i.suggested == true, let p = prevSeen else { return false }
+        return (i.addedAt ?? i.createdAt ?? "") > p
+    }
+
+    private func matches(_ i: Idea, _ q: String) -> Bool {
+        if q.isEmpty { return true }
+        if i.title.localizedCaseInsensitiveContains(q) { return true }
+        if let t = i.titleEn, t.localizedCaseInsensitiveContains(q) { return true }
+        if let n = i.niche, n.localizedCaseInsensitiveContains(q) { return true }
+        if let b = i.body, b.localizedCaseInsensitiveContains(q) { return true }
+        return (i.tags ?? []).contains { $0.localizedCaseInsensitiveContains(q) }
+    }
+
+    /// The cards of one column, searched and sorted. Pinned keeps its pin order unless sorted by score or title.
+    func cards(_ stage: IdeaStage, sort: IdeasBoardSort) -> [Idea] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        let list = items.filter { IdeaStage.of($0) == stage && matches($0, q) }
+        let date: (Idea) -> String = { $0.addedAt ?? $0.createdAt ?? "" }
+        switch sort {
+        case .score:
+            return list.sorted { ($0.score ?? -1, date($0)) > ($1.score ?? -1, date($1)) }
+        case .title:
+            return list.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        case .newest, .oldest:
+            if stage == .pinned { return list.sorted { ($0.pinOrder ?? Int.max) < ($1.pinOrder ?? Int.max) } }
+            return sort == .newest ? list.sorted { date($0) > date($1) } : list.sorted { date($0) < date($1) }
+        }
+    }
+
+    func boardCount(_ stage: IdeaStage) -> Int { items.filter { IdeaStage.of($0) == stage }.count }
+
+    /// Moves ideas to a column (optimistic; rolled back with a message if the server refuses). Keeps the selection.
+    func move(ids: [Int], to stage: IdeaStage) {
+        let ids = ids.filter { id in items.first { $0.id == id }.map { IdeaStage.of($0) != stage } ?? false }
+        guard !ids.isEmpty else { return }
+        board(ids: ids, action: stage.action, keepSelection: true)
+    }
+
     var selectedIdeas: [Idea] { items.filter { selection.contains($0.id) } }
     var singleSelected: Idea? { selection.count == 1 ? selectedIdeas.first : nil }
 
@@ -195,7 +321,7 @@ final class IdeasStore {
     // MARK: Board
 
     /// pin | unpin | backlog | discard | restore, applied at once and rolled back if the server refuses.
-    func board(ids: [Int], action: String) {
+    func board(ids: [Int], action: String, keepSelection: Bool = false) {
         guard let api, !ids.isEmpty else { return }
         let before = items
         let to: String
@@ -216,8 +342,8 @@ final class IdeasStore {
                 updated[idx].pinOrder = nil
             }
         }
-        withAnimation(.smooth) { items = updated }
-        selection.subtract(ids)
+        withAnimation(.spring(duration: 0.35, bounce: 0.2)) { items = updated }
+        if !keepSelection { selection.subtract(ids) }
         Task {
             do {
                 _ = try await api.ideaBoard(ids: ids, action: action)

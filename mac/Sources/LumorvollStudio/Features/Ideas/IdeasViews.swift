@@ -59,173 +59,184 @@ private func ideasTuples(_ v: JSONValue?, _ key: String) -> [[String]] {
     return out
 }
 
-// MARK: - Row
+// MARK: - Inspector
 
-struct IdeasRow: View {
-    let idea: Idea
-    let section: IdeasSection
+/// The right-hand panel of the board: the selected idea with stage buttons, notes, research and details.
+/// With several cards selected it offers to move them together.
+struct IdeasInspector: View {
+    let store: IdeasStore
+    let onEdit: (Idea) -> Void
+    let onDelete: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text(idea.ideasEmoji).font(.system(size: 26)).frame(width: 34)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(idea.title).font(.body.weight(.semibold)).lineLimit(2)
-                    if section == .new {
-                        Text("NEW").font(.system(size: 9, weight: .bold, design: .rounded))
-                            .padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(Brand.pink.opacity(0.35), in: .capsule)
-                    }
-                }
-                if let sub = idea.ideasSubtitle {
-                    Text(sub).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                }
-                metaLine
-                if let sat = idea.sat {
-                    IdeasSatMeter(sat: sat, label: ideasStr(idea.research, "satLabel"))
-                }
-            }
-            Spacer(minLength: 0)
-            if idea.board == "pinned" {
-                Image(systemName: "pin.fill").font(.caption).foregroundStyle(Brand.tealText)
+        Group {
+            if let idea = store.singleSelected {
+                IdeasInspectorDetail(idea: idea, store: store, onEdit: onEdit, onDelete: onDelete)
+                    .id(idea.id)
+            } else if store.selection.count > 1 {
+                multi
+            } else {
+                ContentUnavailableView("Select an idea", systemImage: "lightbulb",
+                                       description: Text("Click a card to see its research and notes."))
             }
         }
-        .padding(.vertical, 4)
-        .contentShape(Rectangle())
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    @ViewBuilder private var metaLine: some View {
-        let parts = metaParts
-        if !parts.isEmpty {
-            Text(parts.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-        } else if idea.research == nil || idea.research?.isNull == true {
-            Text(idea.slug == nil ? "Your idea · research after the next run" : "Your idea")
-                .font(.caption2).foregroundStyle(.tertiary)
+    private var multi: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("\(store.selection.count) ideas selected").font(.title3.weight(.semibold))
+            Text("Move them together, or drag any of them to a column.").foregroundStyle(.secondary)
+            IdeasStageButtons(current: nil) { stage in store.move(ids: Array(store.selection), to: stage) }
+            Button("Delete…", systemImage: "trash", role: .destructive, action: onDelete)
+                .buttonStyle(.bordered)
+            Spacer()
         }
-    }
-
-    private var metaParts: [String] {
-        var p: [String] = []
-        if let n = idea.niche, !n.isEmpty { p.append(n) }
-        if let s = idea.score { p.append(String(format: "score %.1f", s)) }
-        for t in (idea.tags ?? []).prefix(3) { p.append("#" + t) }
-        return p
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-// MARK: - Detail
+/// Four buttons, one per column; the current one is filled.
+struct IdeasStageButtons: View {
+    let current: IdeaStage?
+    let onMove: (IdeaStage) -> Void
 
-struct IdeasDetailView: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(IdeaStage.allCases) { s in
+                let here = s == current
+                Button { onMove(s) } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: here ? s.symbol + ".fill" : s.symbol)
+                        Text(s.title).font(.caption.weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .foregroundStyle(here ? Color.white : s.tint)
+                    .background(here ? s.tint : s.tint.opacity(0.12), in: .rect(cornerRadius: 10))
+                    .contentShape(.rect(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
+                .disabled(here)
+                .help(here ? "It is in \(s.title)" : "Move to \(s.title): \(s.explanation)")
+                .accessibilityLabel(here ? "\(s.title), current stage" : "Move to \(s.title)")
+            }
+        }
+    }
+}
+
+private struct IdeasInspectorDetail: View {
     let idea: Idea
-    let section: IdeasSection
+    let store: IdeasStore
+    let onEdit: (Idea) -> Void
+    let onDelete: () -> Void
 
-    @Environment(\.openURL) private var openURL
+    @State private var notes: String
+    @State private var savedNotes: String
+
+    init(idea: Idea, store: IdeasStore, onEdit: @escaping (Idea) -> Void, onDelete: @escaping () -> Void) {
+        self.idea = idea
+        self.store = store
+        self.onEdit = onEdit
+        self.onDelete = onDelete
+        _notes = State(initialValue: idea.body ?? "")
+        _savedNotes = State(initialValue: (idea.body ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 hero
-                if let b = idea.body, !b.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    IdeasBlock(title: "Notes") { Text(b).textSelection(.enabled) }
+                IdeasStageButtons(current: IdeaStage.of(idea)) { s in store.move(ids: [idea.id], to: s) }
+                notesCard
+                if let r = idea.research, !r.isNull, r.object != nil {
+                    IdeasResearchView(research: r, sat: idea.sat)
+                } else {
+                    Text("No research yet. The Video ideas tool researches your own ideas on its next run.")
+                        .font(.callout).foregroundStyle(.secondary)
                 }
-                researchSection
-                infoBlock
+                details
             }
-            .padding(24)
-            .frame(maxWidth: 820, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
-        .background { AmbientBackground() }
+        // Notes save one second after the last keystroke.
+        .task(id: notes) {
+            let trimmed = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed == savedNotes { return }
+            try? await Task.sleep(for: .seconds(1))
+            if Task.isCancelled { return }
+            savedNotes = trimmed
+            var d = IdeasDraft(idea)
+            d.body = notes
+            _ = await store.save(id: idea.id, draft: d)
+        }
     }
 
     private var hero: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 14) {
-                Text(idea.ideasEmoji).font(.system(size: 52))
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(idea.title)
-                        .font(.system(size: 30, weight: .bold, design: .rounded))
-                        .textSelection(.enabled)
-                    if let sub = idea.ideasSubtitle {
-                        Text(sub).font(.title3).foregroundStyle(.secondary)
-                    }
-                    Text(heroMeta).font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 12) {
+                Text(idea.ideasEmoji).font(.system(size: 40))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(idea.title).font(.system(size: 22, weight: .bold, design: .rounded)).textSelection(.enabled)
+                    if let sub = idea.ideasSubtitle { Text(sub).font(.callout).foregroundStyle(.secondary) }
+                    Text(meta).font(.caption).foregroundStyle(.secondary)
                 }
+                Spacer(minLength: 0)
             }
-            tagRow
+            HStack(spacing: 8) {
+                Button("Edit…", systemImage: "pencil") { onEdit(idea) }
+                if let u = idea.sourceUrl, let url = URL(string: u), !u.isEmpty {
+                    Link(destination: url) { Label("Source", systemImage: "arrow.up.right.square") }
+                }
+                Spacer()
+                Button(role: .destructive, action: onDelete) { Image(systemName: "trash") }
+                    .help("Delete this idea")
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
         }
-        .padding(.top, 8)
     }
 
-    private var heroMeta: String {
+    private var meta: String {
         var p: [String] = [idea.suggested == true ? "Suggestion" : "Your idea"]
-        if let a = ideasStr(idea.research, "added") { p.append("added \(a)") }
-        if let c = ideasStr(idea.research, "checked") { p.append("YouTube checked \(c)") }
-        p.append(section.title)
+        if let n = idea.niche, !n.isEmpty { p.append(n) }
+        if let s = idea.score { p.append(String(format: "score %.1f", s)) }
+        if let a = idea.research?["added"]?.string, !a.isEmpty { p.append("added \(a)") }
         return p.joined(separator: " · ")
     }
 
-    @ViewBuilder private var tagRow: some View {
-        let chips = capsuleTexts
-        if !chips.isEmpty {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 60), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
-                ForEach(chips, id: \.self) { t in
-                    Text(t).font(.callout)
-                        .padding(.horizontal, 10).padding(.vertical, 3)
-                        .background(Brand.teal.opacity(0.14), in: .capsule)
-                        .foregroundStyle(Brand.tealText)
-                }
+    private var notesCard: some View {
+        IdeasBlock(title: "Your notes") {
+            TextField("Write down thoughts, angles, links…", text: $notes, axis: .vertical)
+                .textFieldStyle(.plain)
+                .lineLimit(3...12)
+        }
+    }
+
+    private var details: some View {
+        DisclosureGroup("Details") {
+            VStack(alignment: .leading, spacing: 4) {
+                if let s = idea.status, !s.isEmpty { row("Status", s.capitalized) }
+                if let tags = idea.tags, !tags.isEmpty { row("Tags", tags.map { "#" + $0 }.joined(separator: " ")) }
+                if let s = idea.source, !s.isEmpty { row("Source", s) }
+                if idea.createdAt != nil { row("Created", Fmt.dateTime(idea.createdAt)) }
+                if idea.updatedAt != nil { row("Updated", Fmt.dateTime(idea.updatedAt) + (idea.updatedBy.map { " by \($0)" } ?? "")) }
+                if idea.researchAt != nil { row("Research", Fmt.dateTime(idea.researchAt)) }
             }
+            .font(.caption)
+            .padding(.top, 6)
         }
+        .font(.callout)
+        .foregroundStyle(.secondary)
     }
 
-    private var capsuleTexts: [String] {
-        var out: [String] = []
-        if let s = idea.status, !s.isEmpty { out.append(s.capitalized) }
-        if let n = idea.niche, !n.isEmpty { out.append(n) }
-        for t in idea.tags ?? [] { out.append("#" + t) }
-        return out
-    }
-
-    // Research
-
-    @ViewBuilder private var researchSection: some View {
-        if let r = idea.research, !r.isNull, r.object != nil {
-            IdeasResearchView(research: r, sat: idea.sat)
-        } else {
-            Text("No research yet. The Video ideas tool researches your own ideas on its next run.")
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    // Info
-
-    private var infoBlock: some View {
-        IdeasBlock(title: "Details") {
-            VStack(alignment: .leading, spacing: 6) {
-                if let s = idea.source, !s.isEmpty { infoRow("Source", s) }
-                if let u = idea.sourceUrl, let url = URL(string: u), !u.isEmpty {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Link").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
-                        Link(u, destination: url).lineLimit(1).truncationMode(.middle)
-                    }
-                }
-                if let s = idea.score { infoRow("Score", String(format: "%.1f", s)) }
-                if idea.createdAt != nil { infoRow("Created", Fmt.dateTime(idea.createdAt)) }
-                if idea.updatedAt != nil {
-                    infoRow("Updated", Fmt.dateTime(idea.updatedAt) + (idea.updatedBy.map { " by \($0)" } ?? ""))
-                }
-                if idea.researchAt != nil { infoRow("Research", Fmt.dateTime(idea.researchAt)) }
-            }
-            .font(.callout)
-        }
-    }
-
-    private func infoRow(_ k: String, _ v: String) -> some View {
+    private func row(_ k: String, _ v: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(k).foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
-            Text(v).textSelection(.enabled)
+            Text(k).foregroundStyle(.tertiary).frame(width: 70, alignment: .leading)
+            Text(v).foregroundStyle(.secondary).textSelection(.enabled)
         }
     }
 }

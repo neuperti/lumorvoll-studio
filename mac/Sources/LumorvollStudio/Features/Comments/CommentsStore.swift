@@ -98,6 +98,11 @@ final class CommentsStore {
             state = .loaded
             selection = selection.filter { id in comments.contains { $0.id == id } }
         } catch {
+            // Leaving the screen cancels the load: not an error, the next visit loads again.
+            if error is CancellationError || (error as? URLError)?.code == .cancelled {
+                if comments.isEmpty { state = .idle }
+                return
+            }
             state = .failed(error.localizedDescription)
         }
     }
