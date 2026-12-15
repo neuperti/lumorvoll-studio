@@ -1,5 +1,9 @@
 import SwiftUI
 import AppKit
+import os
+
+/// Swipe diagnostics: `log show --last 10m --predicate 'subsystem == "science.luca.lumorvoll-studio"'`
+let swipeLog = Logger(subsystem: "science.luca.lumorvoll-studio", category: "swipe")
 
 // Two-finger trackpad swipes through a row of filters, like swiping between tabs on Android.
 //
@@ -82,7 +86,9 @@ private final class SwipeCenter {
         if e.phase.contains(.ended) || e.phase.contains(.cancelled) {
             defer { target = nil; lock = .undecided; samples = [] }
             guard lock == .horizontal else { return e }
-            target?.end(dx: dx, velocity: velocity())
+            let v = velocity()
+            swipeLog.notice("end dx=\(self.dx, privacy: .public) v=\(v, privacy: .public) target=\(self.target != nil, privacy: .public)")
+            target?.end(dx: dx, velocity: v)
             swallowMomentum = true
             return zeroed(e)
         }
@@ -100,6 +106,7 @@ private final class SwipeCenter {
             return e
         case .undecided:
             guard hypot(dx, dy) >= decideAfter else { return e }
+            swipeLog.notice("decide dx=\(self.dx, privacy: .public) dy=\(self.dy, privacy: .public) pager=\(t.isPager, privacy: .public)")
             if abs(dx) > abs(dy) * ratio {
                 lock = .horizontal
                 t.begin()
@@ -239,9 +246,13 @@ private struct SwipePager<T: Hashable>: ViewModifier {
     private func end(_ dx: CGFloat, _ v: CGFloat) {
         guard !settling else { return }
         let step = dx < 0 ? 1 : -1
-        let flung = abs(v) > 500 && (v < 0) == (dx < 0)
-        guard let next = neighbour(step), abs(dx) > width * 0.22 || (flung && abs(dx) > 20) else {
-            if neighbour(step) == nil && abs(dx) > 40 {
+        // Where the swipe would land with its speed: a short flick counts as much as a long drag.
+        let sameWay = v == 0 || (v < 0) == (dx < 0)
+        let projected = abs(dx) + (sameWay ? abs(v) * 0.15 : 0)
+        let commit = abs(dx) > 12 && projected > min(width * 0.2, 90)
+        swipeLog.notice("pager end dx=\(dx, privacy: .public) v=\(v, privacy: .public) w=\(width, privacy: .public) projected=\(projected, privacy: .public) commit=\(commit, privacy: .public)")
+        guard commit, let next = neighbour(step) else {
+            if commit {
                 NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
             }
             withAnimation(.spring(duration: 0.3, bounce: 0.15)) { offset = 0 }
@@ -250,10 +261,12 @@ private struct SwipePager<T: Hashable>: ViewModifier {
         settling = true
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         let out: CGFloat = step > 0 ? -width : width
-        withAnimation(.easeIn(duration: 0.12)) { offset = out } completion: {
+        withAnimation(.easeIn(duration: 0.12)) { offset = out }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.13) {
             selection = next
             setOffset(-out * 0.45)
-            withAnimation(.smooth(duration: 0.28)) { offset = 0 } completion: { settling = false }
+            withAnimation(.smooth(duration: 0.28)) { offset = 0 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { settling = false }
         }
     }
 }
