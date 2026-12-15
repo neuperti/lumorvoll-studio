@@ -5,7 +5,7 @@ Building for production...
 [3/5] Compiling LumorvollStudio LumorvollStudioApp.swift
 [3/5] Write Objects.LinkFileList
 [4/5] Linking LumorvollStudio
-Build complete! (64.63s)
+Build complete! (52.77s)
 ==> actool (Liquid Glass icon + assets)
 /* com.apple.actool.compilation-results */
 /Users/runner/work/lumorvoll-studio/lumorvoll-studio/mac/build/Lumorvoll Studio.app/Contents/Resources/AppIcon.icns
