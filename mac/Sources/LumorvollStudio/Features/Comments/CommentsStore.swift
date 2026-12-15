@@ -43,6 +43,8 @@ final class CommentsStore {
     var sending: Set<Int> = []
     var unsupportedPlatforms: Set<String> = ["linkedin"]
     var selection: Set<Int> = []
+    /// A comment whose reply box should take the keyboard when it opens (set by the Home card).
+    var focusReply: Int?
 
     private var api: APIClient?
     private var replyKeys: [String: String] = [:]

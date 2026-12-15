@@ -308,6 +308,16 @@ private struct DeadlinesCard: View {
 
 private struct CommentsCard: View {
     let summary: HomeCommentSummary
+    @State private var store = CommentsStore.shared
+    @Environment(AppModel.self) private var model
+
+    /// The three newest unanswered comments by others (from the comments loaded at start and polled).
+    private var latest: [Comment] {
+        Array(store.comments
+            .filter { !$0.isAnswered && !$0.isHidden && !$0.isMine }
+            .sorted { ($0.createdAt ?? "") > ($1.createdAt ?? "") }
+            .prefix(3))
+    }
 
     var body: some View {
         HomeCard(title: "Unanswered comments", symbol: "bubble.left.and.text.bubble.right", tint: Brand.teal, destination: .comments) {
@@ -328,6 +338,82 @@ private struct CommentsCard: View {
                     Spacer(minLength: 0)
                 }
             }
+            let items = latest
+            if items.isEmpty {
+                if summary.total == 0 {
+                    Label("All answered", systemImage: "checkmark.circle.fill")
+                        .font(.callout).foregroundStyle(Brand.tealText)
+                        .padding(.horizontal, 8)
+                }
+            } else {
+                VStack(spacing: 2) {
+                    ForEach(items) { c in
+                        Button { open(c) } label: { HomeCommentRow(comment: c) }
+                            .buttonStyle(HomeRowStyle())
+                            .help("Open this comment to reply")
+                    }
+                }
+                Button("Show all") { model.destination = .comments }
+                    .buttonStyle(.borderless)
+                    .font(.callout)
+                    .padding(.horizontal, 8)
+            }
+        }
+    }
+
+    /// Opens Comments with this comment selected, its reply box ready.
+    private func open(_ c: Comment) {
+        store.platform = nil
+        store.unansweredOnly = true
+        store.selection = [c.id]
+        store.focusReply = c.id
+        model.destination = .comments
+    }
+}
+
+private struct HomeCommentRow: View {
+    let comment: Comment
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            PlatformGlyph(key: comment.platform, size: 18).padding(.top, 2)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(comment.authorName ?? comment.authorHandle ?? "Someone")
+                        .font(.callout.weight(.semibold)).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(Fmt.relative(comment.createdAt))
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+                Text(comment.text).font(.callout).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let t = comment.postTitle, !t.isEmpty {
+                    Text(t).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Plain row with a soft hover background, like HomeRowButton.
+private struct HomeRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HoverRow(pressed: configuration.isPressed) { configuration.label }
+    }
+
+    private struct HoverRow<L: View>: View {
+        let pressed: Bool
+        @ViewBuilder var label: L
+        @State private var hover = false
+        var body: some View {
+            label
+                .padding(.horizontal, 8).padding(.vertical, 6)
+                .background(hover || pressed ? AnyShapeStyle(.background.tertiary) : AnyShapeStyle(Color.clear),
+                            in: .rect(cornerRadius: 10))
+                .contentShape(.rect(cornerRadius: 10))
+                .onHover { hover = $0 }
         }
     }
 }

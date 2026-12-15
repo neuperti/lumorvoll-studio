@@ -41,6 +41,7 @@ struct RootView: View {
                 try? await Task.sleep(for: .seconds(300))
                 await model.loadOverview()
                 await refreshBadges()
+                await CommentsStore.shared.load(api: model.api)
             }
         }
         .onChange(of: model.destination) { _, _ in markOnScreen() }

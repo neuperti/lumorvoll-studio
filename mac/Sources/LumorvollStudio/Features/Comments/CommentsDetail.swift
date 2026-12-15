@@ -5,6 +5,7 @@ struct CommentsDetail: View {
     @Bindable var store: CommentsStore
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
+    @FocusState private var replyFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,6 +20,13 @@ struct CommentsDetail: View {
             }
             .scrollEdgeEffectStyle(.soft, for: .top)
             composer
+        }
+        // Opened from the Home card: the reply box takes the keyboard.
+        .task(id: comment.id) {
+            guard store.focusReply == comment.id else { return }
+            store.focusReply = nil
+            try? await Task.sleep(for: .milliseconds(250))
+            replyFocused = true
         }
     }
 
@@ -138,6 +146,7 @@ struct CommentsDetail: View {
         } else {
             VStack(alignment: .trailing, spacing: 8) {
                 TextEditor(text: draft)
+                    .focused($replyFocused)
                     .font(.body)
                     .scrollContentBackground(.hidden)
                     .padding(8)
