@@ -37,20 +37,19 @@ enum GigsOrganizer: String, CaseIterable, Identifiable {
     }
 }
 
+/// The organiser's logo (same artwork as the Android app), in a circle.
 struct GigsOrganizerLogo: View {
     let organizer: GigsOrganizer
     var size: CGFloat = 30
     var body: some View {
-        ZStack {
-            Circle().fill(organizer == .scienceSlam ? Color.white : organizer.color)
-            Text(organizer.monogram)
-                .font(.system(size: size * 0.34, weight: .heavy, design: .rounded))
-                .foregroundStyle(organizer == .scienceSlam ? organizer.color : organizer.onColor)
-                .minimumScaleFactor(0.6)
-        }
-        .frame(width: size, height: size)
-        .overlay(Circle().strokeBorder(.separator, lineWidth: 0.5))
-        .accessibilityLabel(organizer.label)
+        Image(organizer == .scienceStories ? "org-science-stories" : "org-scienceslam-de")
+            .resizable()
+            .scaledToFill()
+            .frame(width: size, height: size)
+            .background(organizer == .scienceSlam ? Color.white : organizer.color)
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(.separator, lineWidth: 0.5))
+            .accessibilityLabel(organizer.label)
     }
 }
 
