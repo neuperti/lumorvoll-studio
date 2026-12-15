@@ -132,11 +132,18 @@ enum ContentKind {
         default: return []
         }
     }
-    /// Where the item is (expected order first), then where it should be but isn't yet (false).
+    /// Fixed order of the greyed-out (expected but missing) platform icons.
+    static let missingOrder = ["instagram", "youtube", "linkedin", "mastodon", "dailymotion", "peertube", "pixelfed", "loops"]
+
+    /// Where the item is, in the caller's order (views, most first), then where it should be but isn't yet
+    /// (false), in `missingOrder` (unknown keys last).
     static func platformsWithMissing(_ k: String?, present: [String]) -> [(key: String, present: Bool)] {
-        let exp = expected(k)
-        let on = exp.filter { present.contains($0) } + present.filter { !exp.contains($0) }
-        return on.map { (key: $0, present: true) } + exp.filter { !present.contains($0) }.map { (key: $0, present: false) }
+        let rank = { (key: String) in missingOrder.firstIndex(of: key) ?? missingOrder.count }
+        let missing = expected(k).filter { !present.contains($0) }
+            .enumerated()
+            .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
+            .map(\.element)
+        return present.map { (key: $0, present: true) } + missing.map { (key: $0, present: false) }
     }
 }
 
