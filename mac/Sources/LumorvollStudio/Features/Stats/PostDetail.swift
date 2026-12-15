@@ -318,7 +318,7 @@ struct PostDetailView: View {
     private var tileItems: [Tile] {
         var out: [Tile] = []
         if let l = post?.latest {
-            if let v = l.views { out.append(Tile(label: "Views", value: Fmt.compact(v), symbol: "eye")) }
+            if let v = l.views, Platform.countsViews(platform) { out.append(Tile(label: "Views", value: Fmt.compact(v), symbol: "eye")) }
             if let v = l.reach { out.append(Tile(label: "Reach", value: Fmt.compact(v), symbol: "person.3", tint: .teal)) }
             if let v = l.likes { out.append(Tile(label: "Likes", value: Fmt.compact(v), symbol: "heart", tint: Brand.pink)) }
             if let v = l.comments { out.append(Tile(label: "Comments", value: Fmt.compact(v), symbol: "bubble.left", tint: .orange)) }
@@ -346,7 +346,7 @@ struct PostDetailView: View {
             return out
         }
         if case .dash(let p) = source {
-            if let v = p.views { out.append(Tile(label: "Views", value: Fmt.compact(v), symbol: "eye")) }
+            if let v = p.views, Platform.countsViews(platform) { out.append(Tile(label: "Views", value: Fmt.compact(v), symbol: "eye")) }
             if let v = p.likes { out.append(Tile(label: "Likes", value: Fmt.compact(v), symbol: "heart", tint: Brand.pink)) }
             if let v = p.comments { out.append(Tile(label: "Comments", value: Fmt.compact(v), symbol: "bubble.left", tint: .orange)) }
             if let v = p.shares { out.append(Tile(label: "Shares", value: Fmt.compact(v), symbol: "square.and.arrow.up", tint: .blue)) }

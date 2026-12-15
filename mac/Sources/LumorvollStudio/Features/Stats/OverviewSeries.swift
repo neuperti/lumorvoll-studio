@@ -83,3 +83,49 @@ enum OverviewSeriesFmt {
         return base
     }
 }
+
+/// Period of the Overview chart: 48 h, 7, 30, 90 days or everything (Android 2.30).
+enum OverviewRange: String, CaseIterable, Identifiable {
+    case h48 = "48h", d7 = "7d", d30 = "30d", d90 = "90d", all
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .h48: return "48 h"
+        case .d7: return "7 days"
+        case .d30: return "30 days"
+        case .d90: return "90 days"
+        case .all: return "All"
+        }
+    }
+    /// Days asked of the server; nil = everything (the weeks shown × 7).
+    var days: Int? {
+        switch self {
+        case .h48: return 2
+        case .d7: return 7
+        case .d30: return 30
+        case .d90: return 90
+        case .all: return nil
+        }
+    }
+    var seconds: TimeInterval? { days.map { Double($0) * 86_400 } }
+}
+
+enum ISOWeek {
+    private static let cal: Calendar = {
+        var c = Calendar(identifier: .iso8601)
+        c.timeZone = TimeZone(identifier: "Europe/Berlin") ?? .current
+        return c
+    }()
+
+    /// "2026-W48" → Monday 00:00 … next Monday 00:00 (Berlin).
+    static func interval(_ w: String) -> DateInterval? {
+        let parts = w.split(separator: "-")
+        guard parts.count == 2, let year = Int(parts[0]), let week = Int(parts[1].dropFirst()) else { return nil }
+        var dc = DateComponents()
+        dc.yearForWeekOfYear = year
+        dc.weekOfYear = week
+        dc.weekday = 2
+        guard let start = cal.date(from: dc), let end = cal.date(byAdding: .day, value: 7, to: start) else { return nil }
+        return DateInterval(start: start, end: end)
+    }
+}

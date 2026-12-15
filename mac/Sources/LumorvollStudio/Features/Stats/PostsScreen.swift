@@ -152,7 +152,7 @@ private struct PostRow: View {
         ViewThatFits(in: .horizontal) {
             allNumbers
             HStack(spacing: 14) {
-                stat(Fmt.compact(p.views), viewsWord)
+                if Platform.countsViews(PostMatch.platform(p.platform)) { stat(Fmt.compact(p.views), viewsWord) }
                 stat(Fmt.compact(p.likes), "likes")
                 stat(Fmt.compact(p.comments), "comments")
             }
@@ -161,7 +161,7 @@ private struct PostRow: View {
 
     private var allNumbers: some View {
         HStack(spacing: 14) {
-            stat(Fmt.compact(p.views), viewsWord)
+            if Platform.countsViews(PostMatch.platform(p.platform)) { stat(Fmt.compact(p.views), viewsWord) }
             stat(Fmt.compact(p.likes), "likes")
             stat(Fmt.compact(p.comments), "comments")
             if p.shares != nil { stat(Fmt.compact(p.shares), "shares") }

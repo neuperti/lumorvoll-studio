@@ -367,6 +367,8 @@ struct ContentDetailView: View {
     @State private var moving: APIPost?
     /// A post opened from a platform card: its detail replaces the content detail until "back".
     @State private var openPost: Int?
+    /// Which tile drives the per-platform bars (Android 2.30).
+    @State private var tileMetric: ContentTileMetric = .views
 
     private var data: ContentDetail? {
         if let d = store.detail, d.id == item.id { return d }
@@ -470,11 +472,27 @@ struct ContentDetailView: View {
         let w = contentWatch(d.allPosts)
         var watchDetail: String? = nil
         if let p = w.pct { watchDetail = (w.estimated ? "≈ " : "") + Fmt.percent(p) + " watched" }
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12)], spacing: 12) {
-            StatTile(label: "Views", value: Fmt.compact(agg.views), symbol: "eye")
-            StatTile(label: "Likes", value: Fmt.compact(agg.likes), symbol: "heart", tint: Brand.pink)
-            StatTile(label: "Comments", value: Fmt.compact(agg.comments), symbol: "bubble.left", tint: .orange)
-            StatTile(label: "Watch time", value: Fmt.watchTime(minutes: w.minutes), detail: watchDetail, symbol: "clock", tint: .indigo)
+        return VStack(alignment: .leading, spacing: 14) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12)], spacing: 12) {
+                ForEach(ContentTileMetric.allCases) { m in
+                    let on = tileMetric == m
+                    Button {
+                        withAnimation(.smooth(duration: 0.25)) { tileMetric = m }
+                    } label: {
+                        StatTile(label: m.label, value: Fmt.compact(m.total(agg)), symbol: m.symbol, tint: m.tint)
+                            .background(on ? m.tint.opacity(0.12) : .clear, in: .rect(cornerRadius: 18))
+                            .overlay {
+                                if on { RoundedRectangle(cornerRadius: 18).strokeBorder(m.tint, lineWidth: 2) }
+                            }
+                            .contentShape(.rect(cornerRadius: 18))
+                    }
+                    .buttonStyle(.plain)
+                    .help("\(m.label) per platform")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+                StatTile(label: "Watch time", value: Fmt.watchTime(minutes: w.minutes), detail: watchDetail, symbol: "clock", tint: .indigo)
+            }
+            ContentPerPlatformCard(platforms: agg.platforms, metric: tileMetric)
         }
     }
 
@@ -505,14 +523,14 @@ struct ContentDetailView: View {
             if posts.isEmpty {
                 Text("No posts linked to this content.").foregroundStyle(.secondary)
             }
-            ForEach(agg.platforms) { pa in
+            ForEach(tileMetric.sorted(agg.platforms)) { pa in
                 let ps = posts.filter { $0.platform == pa.platform }.sorted { ($0.publishedAt ?? "") > ($1.publishedAt ?? "") }
-                platformCard(pa, ps, maxViews: agg.platforms.first?.views ?? 1)
+                platformCard(pa, ps)
             }
         }
     }
 
-    private func platformCard(_ pa: ContentPlatformAgg, _ ps: [APIPost], maxViews: Double) -> some View {
+    private func platformCard(_ pa: ContentPlatformAgg, _ ps: [APIPost]) -> some View {
         Card(padding: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
@@ -522,22 +540,14 @@ struct ContentDetailView: View {
                         Text("\(pa.posts) post\(pa.posts == 1 ? "" : "s")").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
+                    let m = tileMetric.countable(pa.platform) ? tileMetric : .likes
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text(Fmt.compact(pa.views))
+                        Text(Fmt.compact(m.value(pa)))
                             .font(.system(size: 24, weight: .bold, design: .rounded)).monospacedDigit()
-                        Text("views").font(.caption).foregroundStyle(.secondary)
+                        Text(m.label.lowercased()).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 .padding(16)
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.quaternary)
-                        Capsule().fill(Platform.color(pa.platform))
-                            .frame(width: max(6, g.size.width * CGFloat(pa.views / max(maxViews, 1))))
-                    }
-                }
-                .frame(height: 6)
-                .padding(.horizontal, 16)
                 ForEach(ps) { p in
                     Divider().padding(.top, 12)
                     ContentPostRow(post: p, onDetail: { withAnimation(.smooth(duration: 0.25)) { openPost = p.id } },
@@ -550,6 +560,106 @@ struct ContentDetailView: View {
                 }
                 Spacer().frame(height: 4)
             }
+        }
+    }
+}
+
+// MARK: - Per-platform bars
+
+/// The content tiles that choose the per-platform bars.
+enum ContentTileMetric: String, CaseIterable, Identifiable {
+    case views, likes, comments
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .views: return "Views"
+        case .likes: return "Likes"
+        case .comments: return "Comments"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .views: return "eye"
+        case .likes: return "heart"
+        case .comments: return "bubble.left"
+        }
+    }
+    var tint: Color {
+        switch self {
+        case .views: return Brand.teal
+        case .likes: return Brand.pink
+        case .comments: return .orange
+        }
+    }
+    func value(_ p: ContentPlatformAgg) -> Double {
+        switch self {
+        case .views: return p.views
+        case .likes: return p.likes
+        case .comments: return p.comments
+        }
+    }
+    func total(_ a: ContentAgg) -> Double {
+        switch self {
+        case .views: return a.views
+        case .likes: return a.likes
+        case .comments: return a.comments
+        }
+    }
+    /// Mastodon and Pixelfed count no views.
+    func countable(_ platform: String) -> Bool { self != .views || Platform.countsViews(platform) }
+    /// Highest first; platforms that don't count this metric last.
+    func sorted(_ ps: [ContentPlatformAgg]) -> [ContentPlatformAgg] {
+        ps.sorted { a, b in
+            let ca = countable(a.platform), cb = countable(b.platform)
+            if ca != cb { return ca }
+            let va = value(a), vb = value(b)
+            return va != vb ? va > vb : a.platform < b.platform
+        }
+    }
+}
+
+/// "<Metric> per platform": one bar per platform, sorted by the metric chosen in the tiles.
+private struct ContentPerPlatformCard: View {
+    let platforms: [ContentPlatformAgg]
+    let metric: ContentTileMetric
+
+    var body: some View {
+        let rows = metric.sorted(platforms)
+        let maxV = rows.filter { metric.countable($0.platform) }.map { metric.value($0) }.max() ?? 0
+        let anyUncounted = rows.contains { !metric.countable($0.platform) }
+        if !rows.isEmpty {
+            Card {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("\(metric.label) per platform").font(.headline)
+                    ForEach(rows) { r in
+                        let counted = metric.countable(r.platform)
+                        HStack(spacing: 10) {
+                            PlatformGlyph(key: r.platform, size: 18, tinted: counted, color: counted ? nil : .secondary)
+                            Text(Platform.name(r.platform)).frame(width: 96, alignment: .leading)
+                                .foregroundStyle(counted ? .primary : .secondary)
+                            GeometryReader { g in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(.quaternary)
+                                    if counted && maxV > 0 {
+                                        Capsule().fill(Platform.color(r.platform))
+                                            .frame(width: max(6, g.size.width * CGFloat(metric.value(r) / maxV)))
+                                    }
+                                }
+                            }
+                            .frame(height: 8)
+                            Text(counted ? Fmt.compact(metric.value(r)) : "no views")
+                                .font(counted ? .callout.weight(.semibold) : .callout)
+                                .foregroundStyle(counted ? .primary : .secondary)
+                                .monospacedDigit()
+                                .frame(minWidth: 72, alignment: .trailing)
+                        }
+                    }
+                    if anyUncounted {
+                        Text(Platform.noViewsNote).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .animation(.smooth(duration: 0.3), value: metric)
         }
     }
 }
@@ -647,6 +757,7 @@ private struct ContentPostRow: View {
         let pairs: [(String, Double?)] = [("views", l.views), ("likes", l.likes), ("comments", l.comments),
                                           ("shares", l.shares), ("saves", l.saves), ("reach", l.reach)]
         for (k, v) in pairs {
+            if k == "views" && !Platform.countsViews(post.platform) { continue }
             if let v { out.append(ContentMetricItem(value: Fmt.compact(v), label: k)) }
         }
         return out

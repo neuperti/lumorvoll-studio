@@ -48,15 +48,39 @@ private struct OverviewContent: View {
     }
 
     private var kpiGrid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 14)], spacing: 14) {
-            ForEach(DashMetric.allCases) { m in
-                let k = d.kpi(m)
-                StatTile(label: m.label,
-                         value: m == .watch ? Fmt.compact(k.total) + " h" : Fmt.compact(k.total),
-                         detail: Fmt.delta(k.change).map { $0 + " vs prev. week" },
-                         symbol: symbol(m))
+        VStack(alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 14)], spacing: 14) {
+                tile(.views)
+                tile(.followers)
+                newFollowersTile
+                tile(.interactions)
+                tile(.watch)
             }
+            Text("Followers: total now, and the net change since last week. New followers: follows the platforms report for this week. Instagram also counts people who unfollowed again, so it can be far above the net change.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func tile(_ m: DashMetric) -> some View {
+        let k = d.kpi(m)
+        return StatTile(label: m.label,
+                        value: m == .watch ? Fmt.compact(k.total) + " h" : Fmt.compact(k.total),
+                        detail: Fmt.delta(k.change).map { $0 + " vs prev. week" },
+                        symbol: symbol(m))
+    }
+
+    /// Follows the platforms report for the latest week (sum of followers_gained).
+    private var newFollowersTile: some View {
+        func sum(_ w: String?) -> Double? {
+            let v = d.weekly.filter { $0.week == w }.compactMap(\.followersGained)
+            return v.isEmpty ? nil : v.reduce(0, +)
+        }
+        let now = sum(d.latest), prev = sum(d.previousWeek)
+        let change: Double? = (now != nil && prev != nil) ? now! - prev! : nil
+        return StatTile(label: "New followers", value: Fmt.compact(now),
+                        detail: Fmt.delta(change).map { $0 + " vs prev. week" },
+                        symbol: "person.badge.plus")
     }
 
     private func symbol(_ m: DashMetric) -> String {
@@ -139,6 +163,7 @@ private struct DashChartCard: View {
     @Binding var log: Bool
     @Environment(AppModel.self) private var model
     @AppStorage("overviewBucket") private var bucketRaw = OverviewBucket.weekly.rawValue
+    @AppStorage("overviewRange") private var rangeRaw = OverviewRange.all.rawValue
     @State private var hidden: Set<String> = []
     @State private var selected: String?
     @State private var server: OverviewSeries?
@@ -146,9 +171,22 @@ private struct DashChartCard: View {
     @State private var loading = false
 
     private var bucket: OverviewBucket { OverviewBucket(rawValue: bucketRaw) ?? .weekly }
-    private var weeks: [String] { d.chartWeeks }
-    /// Same period as the weekly chart: weeks shown × 7 days, 7…120.
-    private var days: Int { min(max(weeks.count * 7, 7), 120) }
+    private var range: OverviewRange { OverviewRange(rawValue: rangeRaw) ?? .all }
+    /// ISO weeks overlapping the range (all of them for All).
+    private var weeks: [String] {
+        let all = d.chartWeeks
+        guard let secs = range.seconds else { return all }
+        let from = Date().addingTimeInterval(-secs)
+        let kept = all.filter { w in ISOWeek.interval(w).map { $0.end > from } ?? true }
+        return kept.isEmpty ? Array(all.suffix(1)) : kept
+    }
+    /// Days asked of the server: the range, or for All the weeks shown × 7; 7…120 (48 h: 2).
+    private var days: Int {
+        // Days are whole Berlin days, so 48 h of hours needs 3 (trimmed to the last 48 buckets).
+        if range == .h48 && bucket == .hourly { return 3 }
+        if let n = range.days { return min(n, 120) }
+        return min(max(d.chartWeeks.count * 7, 7), 120)
+    }
 
     // MARK: Data
 
@@ -156,9 +194,10 @@ private struct DashChartCard: View {
     private var chartData: (labels: [String], series: [DashSeries]) {
         if bucket == .weekly { return (weeks.map { dashWeekLabel($0) }, weeklySeries) }
         guard let srv = server else { return ([], []) }
-        // Drop leading buckets where no platform has any reading yet (server readings start 14 Dec).
+        // Drop leading buckets where no platform has any reading yet (server readings start 14 Dec);
+        // 48 h hourly keeps only the last 48 hours.
         let n = srv.buckets.count
-        var first = 0
+        var first = (range == .h48 && bucket == .hourly) ? max(0, n - 48) : 0
         while first < n && !srv.series.contains(where: { s in
             [DashMetric.views, .interactions, .watch, .followers].contains { m in
                 let v = s.values(m)
@@ -204,6 +243,14 @@ private struct DashChartCard: View {
 
     private struct LoadKey: Hashable { let bucket: OverviewBucket; let days: Int; let tick: Int }
 
+    private var rangeBinding: Binding<OverviewRange> {
+        Binding(get: { range }, set: { r in
+            if r.days != range.days { server = nil }
+            selected = nil
+            rangeRaw = r.rawValue
+        })
+    }
+
     private func load(force: Bool) async {
         guard bucket != .weekly else { return }
         guard let api = model.api else { loadError = "Daily and hourly numbers need the server key (Settings)."; return }
@@ -227,16 +274,19 @@ private struct DashChartCard: View {
         let visible = data.series.filter { !hidden.contains($0.key) }
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Picker("Period", selection: Binding(get: { bucket }, set: { b in
-                    server = nil
-                    selected = nil
-                    bucketRaw = b.rawValue
-                })) {
-                    ForEach(OverviewBucket.allCases) { Text($0.title).tag($0) }
+                HStack(alignment: .center, spacing: 14) {
+                    Picker("Period", selection: Binding(get: { bucket }, set: { b in
+                        server = nil
+                        selected = nil
+                        bucketRaw = b.rawValue
+                    })) {
+                        ForEach(OverviewBucket.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    GlassChips(options: OverviewRange.allCases, selection: rangeBinding) { $0.label }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
                 HStack(alignment: .top) {
                     GlassChips(options: DashMetric.allCases, selection: $metric, disabled: metricDisabled) { $0.label }
                     Spacer()

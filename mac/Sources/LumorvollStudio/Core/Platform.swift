@@ -5,6 +5,11 @@ import AppKit
 enum Platform {
     static let order = ["instagram", "youtube", "linkedin", "mastodon", "pixelfed", "peertube", "dailymotion", "loops"]
 
+    /// Platforms that count no views, only likes, comments and boosts.
+    static let noViews: Set<String> = ["pixelfed", "mastodon"]
+    static func countsViews(_ key: String) -> Bool { !noViews.contains(key) }
+    static let noViewsNote = "Mastodon and Pixelfed don't count views, only likes, comments and boosts."
+
     static func name(_ key: String) -> String {
         switch key {
         case "youtube": return "YouTube"
