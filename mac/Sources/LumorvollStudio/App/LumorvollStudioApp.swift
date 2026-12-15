@@ -19,6 +19,9 @@ struct LumorvollStudioApp: App {
             CommandGroup(after: .toolbar) {
                 Button("Refresh") { model.refresh() }
                     .keyboardShortcut("r", modifiers: .command)
+                Menu("Appearance") {
+                    AppearancePicker().pickerStyle(.inline).labelsHidden()
+                }
             }
             CommandMenu("Go") {
                 ForEach(Array(Destination.allCases.enumerated()), id: \.element) { i, d in
@@ -39,6 +42,7 @@ struct LumorvollStudioApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
+        AppAppearance.current.apply()
         NSApp.activate()
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

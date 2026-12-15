@@ -3,11 +3,29 @@ import SwiftUI
 struct SettingsView: View {
     var body: some View {
         TabView {
+            Tab("General", systemImage: "gearshape") { GeneralSettings() }
             Tab("Server", systemImage: "server.rack") { ServerSettings() }
             Tab("Nextcloud", systemImage: "cloud") { NextcloudSettings() }
             Tab("About", systemImage: "info.circle") { AboutSettings() }
         }
         .frame(width: 560, height: 360)
+    }
+}
+
+private struct GeneralSettings: View {
+    @AppStorage(AppAppearance.key) private var raw = AppAppearance.system.rawValue
+
+    var body: some View {
+        Form {
+            Section("Appearance") {
+                AppearancePicker()
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                Text((AppAppearance(rawValue: raw) ?? .system).caption)
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 

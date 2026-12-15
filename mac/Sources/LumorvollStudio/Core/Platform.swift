@@ -19,16 +19,17 @@ enum Platform {
         }
     }
 
+    /// Brand colour per platform; lighter in dark mode so arcs, bars and glyphs keep their contrast.
     static func color(_ key: String) -> Color {
         switch key {
-        case "youtube": return Color(hex: 0xE53935)
-        case "instagram": return Color(hex: 0xC13584)
-        case "linkedin": return Color(hex: 0x0A66C2)
-        case "dailymotion": return Color(hex: 0x00A6A6)
-        case "peertube": return Color(hex: 0xF1680D)
-        case "loops": return Color(hex: 0x7E57C2)
-        case "pixelfed": return Color(hex: 0x2E7D32)
-        case "mastodon": return Color(hex: 0x6364FF)
+        case "youtube": return Color(light: Color(hex: 0xE53935), dark: Color(hex: 0xFF5F57))
+        case "instagram": return Color(light: Color(hex: 0xC13584), dark: Color(hex: 0xE465B0))
+        case "linkedin": return Color(light: Color(hex: 0x0A66C2), dark: Color(hex: 0x4EA1F0))
+        case "dailymotion": return Color(light: Color(hex: 0x00A6A6), dark: Color(hex: 0x2FCACA))
+        case "peertube": return Color(light: Color(hex: 0xF1680D), dark: Color(hex: 0xFF8A3D))
+        case "loops": return Color(light: Color(hex: 0x7E57C2), dark: Color(hex: 0xA98BE6))
+        case "pixelfed": return Color(light: Color(hex: 0x2E7D32), dark: Color(hex: 0x5CC062))
+        case "mastodon": return Color(light: Color(hex: 0x6364FF), dark: Color(hex: 0x8F90FF))
         default: return .gray
         }
     }

@@ -15,16 +15,18 @@ struct PlatformGlyph: View {
     var color: Color? = nil
 
     var body: some View {
+        // stats.json writes "youtube shorts" where the server writes "youtube".
+        let k = Platform.hasGlyph(key) ? key : PostMatch.platform(key)
         Group {
-            if Platform.hasGlyph(key) {
-                Image("glyph-\(key)").resizable().renderingMode(.template).scaledToFit()
+            if Platform.hasGlyph(k) {
+                Image("glyph-\(k)").resizable().renderingMode(.template).scaledToFit()
             } else {
                 Image(systemName: "circle.dashed").resizable().scaledToFit()
             }
         }
         .frame(width: size, height: size)
-        .foregroundStyle(color ?? (tinted ? Platform.color(key) : Color.primary))
-        .accessibilityLabel(Platform.name(key))
+        .foregroundStyle(color ?? (tinted ? Platform.color(k) : Color.primary))
+        .accessibilityLabel(Platform.name(k))
     }
 }
 

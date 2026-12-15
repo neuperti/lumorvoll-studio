@@ -159,10 +159,12 @@ struct IdeasScreen: View {
         } else if store.selection.count > 1 {
             ContentUnavailableView("\(store.selection.count) ideas selected", systemImage: "checkmark.circle",
                                    description: Text("Use the bar below to pin, move or discard them."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background { AmbientBackground() }
         } else {
             ContentUnavailableView("Select an idea", systemImage: "lightbulb",
                                    description: Text("Its research and notes show up here."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background { AmbientBackground() }
         }
     }
