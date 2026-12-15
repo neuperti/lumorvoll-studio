@@ -5,6 +5,8 @@ import AppKit
 
 struct ContentScreen: View {
     @Environment(AppModel.self) private var model
+    /// Item to scroll to once it is in the list ("Show in Content").
+    @State private var scrollTarget: Int?
     @State private var store = ContentStore()
     @State private var query = ""
     @State private var sort: ContentSort = .newest
@@ -36,6 +38,7 @@ struct ContentScreen: View {
         query = ""
         singlePlatform = false
         selection = [id]
+        scrollTarget = id
     }
 
     private var subtitle: String {
@@ -95,6 +98,19 @@ struct ContentScreen: View {
     // MARK: List
 
     private var listPane: some View {
+        ScrollViewReader { proxy in
+            list
+                .onChange(of: ScrollKey(target: scrollTarget, rows: visibleRows.count)) { _, k in
+                    guard let id = k.target, visibleRows.contains(where: { $0.id == id }) else { return }
+                    withAnimation(.smooth) { proxy.scrollTo(id, anchor: .center) }
+                    scrollTarget = nil
+                }
+        }
+    }
+
+    private struct ScrollKey: Equatable { let target: Int?; let rows: Int }
+
+    private var list: some View {
         List(visibleRows, selection: $selection) { row in
             ContentRowView(row: row)
         }
@@ -138,9 +154,8 @@ struct ContentScreen: View {
     private var filterChips: some View {
         let counts = kindCounts
         let kinds = ContentKind.all.filter { (counts[$0] ?? 0) > 0 || kind == $0 }
-        return ScrollView(.horizontal, showsIndicators: false) {
-            GlassEffectContainer(spacing: 6) {
-                HStack(spacing: 6) {
+        return GlassEffectContainer(spacing: 6) {
+                FlowLayout(spacing: 6) {
                     let allOn = kind == nil
                     Button {
                         withAnimation(.smooth(duration: 0.3)) { kind = nil }
@@ -185,8 +200,8 @@ struct ContentScreen: View {
                     }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 6)
-            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -285,7 +300,7 @@ private struct ContentRowView: View {
                     .font(.body.weight(.semibold))
                     .lineLimit(2)
                 HStack(spacing: 6) {
-                    ForEach(ContentKind.platformsWithMissing(k, present: row.platforms), id: \.key) { p in
+                    ForEach(ContentKind.platformsWithMissing(k, present: row.platforms, planned: row.item.planned), id: \.key) { p in
                         if p.present {
                             PlatformGlyph(key: p.key, size: 13)
                         } else {
@@ -653,7 +668,7 @@ private struct ContentPostRow: View {
             out.append(ContentMetricItem(value: "+\(Int(l.subsGained ?? 0)) / −\(Int(l.subsLost ?? 0))", label: "subs"))
         }
         // The server sends the skip rate as a fraction or already as a percent.
-        if let s = l.skipRate { out.append(ContentMetricItem(value: Fmt.percent(s > 1 ? s : s * 100), label: "skipped")) }
+        if let s = l.skipRate { out.append(ContentMetricItem(value: Fmt.percent(skipPercent(s)), label: "skipped")) }
         return out
     }
 }

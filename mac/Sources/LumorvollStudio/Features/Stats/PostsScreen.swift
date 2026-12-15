@@ -85,10 +85,8 @@ private struct PostsContent: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                GlassChips(options: keys, selection: $filter, symbol: { $0 == "all" ? allChipSymbol : nil }) { $0 == "all" ? "All" : d.platformName($0) }
-                    .padding(.vertical, 2)
-            }
+            GlassChips(options: keys, selection: $filter, symbol: { $0 == "all" ? allChipSymbol : nil }) { $0 == "all" ? "All" : d.platformName($0) }
+                .padding(.vertical, 2)
             Picker("Sort", selection: $sort) {
                 ForEach(DashPostSort.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }

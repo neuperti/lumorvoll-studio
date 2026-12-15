@@ -56,6 +56,21 @@ enum PostMatch {
         String(s.lowercased().split(separator: " ").first ?? "")
     }
 
+    /// The content item a post most likely belongs to, by title (port of Android findContentId): server posts
+    /// with a content item and a matching title, the one published closest to `day`; else a content item with that title.
+    static func findContentId(title: String?, day: String?, posts: [APIPost], content: [ContentItem]) -> Int? {
+        guard normTitle(title).count >= 8 else { return nil }
+        let target = berlinDay(day).flatMap { ISODate.day($0) }
+        func distance(_ p: APIPost) -> Int {
+            guard let target else { return 0 }
+            guard let d = berlinDay(p.publishedAt).flatMap({ ISODate.day($0) }) else { return 9999 }
+            return Int((abs(d.timeIntervalSince(target)) / 86400).rounded())
+        }
+        let candidates = posts.filter { $0.contentId != nil && !$0.isHidden && titlesMatch($0.title, title) }
+        if let best = candidates.min(by: { distance($0) < distance($1) }) { return best.contentId }
+        return content.first { $0.deletedAt == nil && titlesMatch($0.title, title) }?.id
+    }
+
     static func find(in posts: [APIPost], platform: String, url: String?, title: String?, day: String?) -> APIPost? {
         if let k = urlKey(url), let hit = posts.first(where: { urlKey($0.url) == k }) { return hit }
         let pf = self.platform(platform)
@@ -72,6 +87,7 @@ enum PostMatch {
 final class PostsIndex {
     static let shared = PostsIndex()
     private(set) var posts: [APIPost] = []
+    private(set) var content: [ContentItem] = []
     private(set) var loadedTick: Int?
     @ObservationIgnored private var loading: Task<Void, Never>?
 
@@ -79,10 +95,14 @@ final class PostsIndex {
         guard let api, loadedTick != tick else { return }
         if let t = loading { await t.value; return }
         let t = Task { @MainActor in
-            if let r = try? await api.posts(sort: "newest") {
-                posts = r.items
+            async let p = try? await api.posts(sort: "newest")
+            async let c = try? await api.content()
+            let (pp, cc) = await (p, c)
+            if let pp {
+                posts = pp.items
                 loadedTick = tick
             }
+            if let cc { content = cc.items.filter { $0.deletedAt == nil } }
         }
         loading = t
         await t.value
@@ -91,6 +111,10 @@ final class PostsIndex {
 
     func match(_ p: DashPost) -> APIPost? {
         PostMatch.find(in: posts, platform: p.platform, url: p.nonBlankURL, title: p.title, day: p.published)
+    }
+
+    func contentID(title: String?, day: String?) -> Int? {
+        PostMatch.findContentId(title: title, day: day, posts: posts, content: content)
     }
 
     func match(_ u: DashUpcoming) -> APIPost? {
@@ -220,6 +244,15 @@ struct PostDetailView: View {
         }
     }
 
+    /// "Show in Content" for a post without a server match: found by title.
+    private var fallbackContentID: Int? {
+        switch source {
+        case .dash(let p): return index.contentID(title: p.title, day: p.published)
+        case .plan(let u): return index.contentID(title: u.title, day: u.date)
+        case .server: return nil
+        }
+    }
+
     private var url: String? {
         if let u = post?.url, !u.isEmpty { return u }
         if case .dash(let p) = source { return p.nonBlankURL }
@@ -245,7 +278,7 @@ struct PostDetailView: View {
 
     @ViewBuilder
     private var buttons: some View {
-        let contentID = showContentLink ? post?.contentId : nil
+        let contentID = showContentLink ? (post?.contentId ?? fallbackContentID) : nil
         if url != nil || contentID != nil {
             HStack(spacing: 10) {
                 if let url {
@@ -286,19 +319,29 @@ struct PostDetailView: View {
         var out: [Tile] = []
         if let l = post?.latest {
             if let v = l.views { out.append(Tile(label: "Views", value: Fmt.compact(v), symbol: "eye")) }
+            if let v = l.reach { out.append(Tile(label: "Reach", value: Fmt.compact(v), symbol: "person.3", tint: .teal)) }
             if let v = l.likes { out.append(Tile(label: "Likes", value: Fmt.compact(v), symbol: "heart", tint: Brand.pink)) }
             if let v = l.comments { out.append(Tile(label: "Comments", value: Fmt.compact(v), symbol: "bubble.left", tint: .orange)) }
-            if let v = l.shares { out.append(Tile(label: "Shares", value: Fmt.compact(v), symbol: "arrowshape.turn.up.right", tint: .blue)) }
+            if let v = l.shares { out.append(Tile(label: "Shares", value: Fmt.compact(v), symbol: "square.and.arrow.up", tint: .blue)) }
             if let v = l.saves { out.append(Tile(label: "Saves", value: Fmt.compact(v), symbol: "bookmark", tint: .purple)) }
-            if let v = l.reach { out.append(Tile(label: "Reach", value: Fmt.compact(v), symbol: "person.2", tint: .teal)) }
+            if let v = l.reposts { out.append(Tile(label: "Reposts", value: Fmt.compact(v), symbol: "arrow.2.squarepath", tint: .green)) }
             if let m = l.watchMinutes {
                 out.append(Tile(label: "Watch time", value: Fmt.watchTime(minutes: m), symbol: "clock", tint: .indigo))
             }
             if let s = l.avgViewDurationS ?? l.avgWatchMs.map({ $0 / 1000 }) {
-                var detail: String? = nil
-                if let p = l.avgViewPct { detail = Fmt.percent(p) + " watched" }
-                else if let e = post?.estViewPct { detail = "≈ " + Fmt.percent(e) + " watched" }
-                out.append(Tile(label: "Avg view", value: Fmt.duration(seconds: s), detail: detail, symbol: "timer", tint: .indigo))
+                out.append(Tile(label: "Avg view", value: Fmt.duration(seconds: s), symbol: "timer", tint: .indigo))
+            }
+            if let p = l.avgViewPct {
+                out.append(Tile(label: "Viewed", value: Fmt.percent(p), symbol: "chart.pie", tint: .indigo))
+            } else if let e = post?.estViewPct {
+                out.append(Tile(label: "Viewed", value: "≈ " + Fmt.percent(e), detail: "estimated", symbol: "chart.pie", tint: .indigo))
+            }
+            if let v = l.skipRate {
+                out.append(Tile(label: "Skip rate", value: Fmt.percent(skipPercent(v)), symbol: "forward.end", tint: .gray))
+            }
+            if l.subsGained != nil || l.subsLost != nil {
+                out.append(Tile(label: "Subs", value: "+\(Int(l.subsGained ?? 0))", detail: "−\(Int(l.subsLost ?? 0)) lost",
+                                symbol: "person.badge.plus", tint: .green))
             }
             return out
         }
@@ -306,10 +349,11 @@ struct PostDetailView: View {
             if let v = p.views { out.append(Tile(label: "Views", value: Fmt.compact(v), symbol: "eye")) }
             if let v = p.likes { out.append(Tile(label: "Likes", value: Fmt.compact(v), symbol: "heart", tint: Brand.pink)) }
             if let v = p.comments { out.append(Tile(label: "Comments", value: Fmt.compact(v), symbol: "bubble.left", tint: .orange)) }
-            if let v = p.shares { out.append(Tile(label: "Shares", value: Fmt.compact(v), symbol: "arrowshape.turn.up.right", tint: .blue)) }
+            if let v = p.shares { out.append(Tile(label: "Shares", value: Fmt.compact(v), symbol: "square.and.arrow.up", tint: .blue)) }
             if let v = p.saves { out.append(Tile(label: "Saves", value: Fmt.compact(v), symbol: "bookmark", tint: .purple)) }
-            if let r = p.reachText, !r.isEmpty { out.append(Tile(label: "Reach", value: r, symbol: "person.2", tint: .teal)) }
-            if let a = p.avgWatch, !a.isEmpty { out.append(Tile(label: "Avg watch", value: a, symbol: "timer", tint: .indigo)) }
+            if let r = p.reachText, !r.isEmpty { out.append(Tile(label: "Reach", value: r, symbol: "person.3", tint: .teal)) }
+            if let a = p.avgWatch, !a.isEmpty { out.append(Tile(label: "Avg view", value: a, symbol: "timer", tint: .indigo)) }
+            if let v = p.follows { out.append(Tile(label: "Follows", value: Fmt.compact(v), symbol: "person.badge.plus", tint: .green)) }
         }
         return out
     }

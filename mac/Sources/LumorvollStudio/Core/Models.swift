@@ -87,9 +87,12 @@ struct ContentItem: Codable, Hashable, Identifiable, Sendable {
     var postsCount: Int?
     var deletedAt: String?
     var hidden: Bool?
+    /// Where the item is planned to go (server update 20, `planned_platforms`); empty = the kind's usual set.
+    var plannedPlatforms: [String]?
 
     var isHidden: Bool { hidden ?? false }
     var kindLabel: String { ContentKind.label(kind) }
+    var planned: [String] { plannedPlatforms ?? [] }
 }
 
 /// What a content item is and where it should end up (upload plan, Dec 2026; same as the Android app's ContentKind):
@@ -135,11 +138,23 @@ enum ContentKind {
     /// Fixed order of the greyed-out (expected but missing) platform icons.
     static let missingOrder = ["instagram", "youtube", "linkedin", "mastodon", "dailymotion", "peertube", "pixelfed", "loops"]
 
+    /// Where the item should be: its planned platforms if it has any (plus the Mastodon boost when the kind usually
+    /// gets one and Pixelfed or PeerTube is planned), else the kind's usual set.
+    static func expected(_ k: String?, planned: [String]) -> [String] {
+        guard !planned.isEmpty else { return expected(k) }
+        var out = planned
+        if expected(k).contains("mastodon"), !out.contains("mastodon"),
+           out.contains("pixelfed") || out.contains("peertube") {
+            out.append("mastodon")
+        }
+        return out
+    }
+
     /// Where the item is, in the caller's order (views, most first), then where it should be but isn't yet
     /// (false), in `missingOrder` (unknown keys last).
-    static func platformsWithMissing(_ k: String?, present: [String]) -> [(key: String, present: Bool)] {
+    static func platformsWithMissing(_ k: String?, present: [String], planned: [String] = []) -> [(key: String, present: Bool)] {
         let rank = { (key: String) in missingOrder.firstIndex(of: key) ?? missingOrder.count }
-        let missing = expected(k).filter { !present.contains($0) }
+        let missing = expected(k, planned: planned).filter { !present.contains($0) }
             .enumerated()
             .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
             .map(\.element)

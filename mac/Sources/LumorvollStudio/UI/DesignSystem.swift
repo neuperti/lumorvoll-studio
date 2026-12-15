@@ -128,6 +128,53 @@ extension PageHeader where Accessory == EmptyView {
 // MARK: - Glass controls
 
 /// A floating Liquid Glass capsule of filter chips. Selected chip is tinted; chips morph between states.
+/// Lays its children out left to right and wraps onto a new line when the width runs out (filter chips, Android 2.27).
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 6
+    var lineSpacing: CGFloat = 6
+
+    private func rows(_ maxWidth: CGFloat, _ subviews: Subviews) -> [[(Int, CGSize)]] {
+        var rows: [[(Int, CGSize)]] = [[]]
+        var x: CGFloat = 0
+        for (i, v) in subviews.enumerated() {
+            let size = v.sizeThatFits(.unspecified)
+            if !rows[rows.count - 1].isEmpty && x + size.width > maxWidth {
+                rows.append([])
+                x = 0
+            }
+            rows[rows.count - 1].append((i, size))
+            x += size.width + spacing
+        }
+        return rows
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        let rs = rows(maxWidth, subviews)
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+        for (n, r) in rs.enumerated() {
+            let w = r.map(\.1.width).reduce(0, +) + spacing * CGFloat(max(r.count - 1, 0))
+            width = max(width, w)
+            height += (r.map(\.1.height).max() ?? 0) + (n > 0 ? lineSpacing : 0)
+        }
+        return CGSize(width: maxWidth.isFinite ? min(width, maxWidth) : width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for r in rows(bounds.width, subviews) {
+            let h = r.map(\.1.height).max() ?? 0
+            var x = bounds.minX
+            for (i, size) in r {
+                subviews[i].place(at: CGPoint(x: x, y: y + (h - size.height) / 2), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += h + lineSpacing
+        }
+    }
+}
+
 struct GlassChips<T: Hashable>: View {
     let options: [T]
     @Binding var selection: T
@@ -145,7 +192,7 @@ struct GlassChips<T: Hashable>: View {
 
     var body: some View {
         GlassEffectContainer(spacing: 6) {
-            HStack(spacing: 6) {
+            FlowLayout(spacing: 6) {
                 ForEach(options, id: \.self) { opt in
                     let on = opt == selection
                     Button {

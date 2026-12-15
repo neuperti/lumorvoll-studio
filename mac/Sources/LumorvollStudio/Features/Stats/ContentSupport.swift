@@ -93,6 +93,9 @@ func contentWatch(_ posts: [APIPost]) -> ContentWatch {
     return ContentWatch(minutes: minutes, pct: est, estimated: est != nil)
 }
 
+/// Skip rate as a percent: the server sends a fraction or already a percent (Android rule: v > 1 is a percent).
+func skipPercent(_ v: Double) -> Double { v > 1 ? v : v * 100 }
+
 /// Watch numbers of one platform of a content item (port of Android 2.26 watchTime).
 struct ContentWatchRow: Identifiable {
     let platform: String
@@ -440,12 +443,10 @@ struct ContentWatchCards: View {
                 Card {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("How much is watched").font(.headline)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(alignment: .top, spacing: 22) {
-                                ForEach(viewed) { WatchPie(row: $0) }
-                            }
-                            .padding(.vertical, 2)
+                        FlowLayout(spacing: 22, lineSpacing: 14) {
+                            ForEach(viewed) { WatchPie(row: $0) }
                         }
+                        .padding(.vertical, 2)
                     }
                 }
             }
@@ -491,24 +492,24 @@ struct ContentWatchCards: View {
     }
 }
 
-/// One platform's share watched as a filled circle, with the glyph inside and the numbers below.
+/// One platform's share watched as a ring (round-cap arc on a track of the platform colour), glyph in the middle.
 private struct WatchPie: View {
     let row: ContentWatchRow
 
     var body: some View {
         let frac = min(max((row.viewedPct ?? 0) / 100, 0), 1)
+        let color = Platform.color(row.platform)
         VStack(spacing: 6) {
             ZStack {
-                Circle().fill(Platform.color(row.platform).opacity(0.14))
-                PieSlice(fraction: frac)
-                    .fill(Platform.color(row.platform).opacity(row.viewedEstimated ? 0.55 : 0.9))
-                Circle().strokeBorder(Platform.color(row.platform).opacity(0.5), lineWidth: 1)
-                PlatformGlyph(key: row.platform, size: 20, color: .white)
-                    .padding(7)
-                    .background(Circle().fill(Platform.color(row.platform)))
-                    .overlay(Circle().strokeBorder(.white.opacity(0.8), lineWidth: 1.5))
+                Circle().stroke(color.opacity(0.18), lineWidth: 6)
+                Circle()
+                    .trim(from: 0, to: frac)
+                    .stroke(color.opacity(row.viewedEstimated ? 0.6 : 1), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                PlatformGlyph(key: row.platform, size: 24)
             }
-            .frame(width: 76, height: 76)
+            .frame(width: 70, height: 70)
+            .padding(3)
             Text(row.viewedPct.map { (row.viewedEstimated ? "≈ " : "") + Fmt.percent($0) } ?? "–")
                 .font(.system(.callout, design: .rounded, weight: .semibold)).monospacedDigit()
             Text(row.avgDurationS.map { Fmt.duration(seconds: $0) + " avg" } ?? " ")
@@ -517,21 +518,5 @@ private struct WatchPie: View {
         .frame(minWidth: 84)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(Platform.name(row.platform)): \(row.viewedPct.map { Fmt.percent($0) } ?? "unknown") watched")
-    }
-}
-
-/// A pie wedge from 12 o'clock, clockwise.
-private struct PieSlice: Shape {
-    var fraction: Double
-    var animatableData: Double { get { fraction } set { fraction = newValue } }
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        guard fraction > 0 else { return p }
-        let c = CGPoint(x: rect.midX, y: rect.midY)
-        let r = min(rect.width, rect.height) / 2
-        p.move(to: c)
-        p.addArc(center: c, radius: r, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * fraction), clockwise: false)
-        p.closeSubpath()
-        return p
     }
 }

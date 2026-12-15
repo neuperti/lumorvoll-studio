@@ -182,10 +182,8 @@ private struct HistoryDetailView: View {
     }
 
     private func metricChips(_ metrics: [HistoryMetric], selected: HistoryMetric) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            GlassChips(options: metrics, selection: Binding(get: { selected }, set: { store.metric = $0 }), label: { $0.label })
-                .padding(.vertical, 2)
-        }
+        GlassChips(options: metrics, selection: Binding(get: { selected }, set: { store.metric = $0 }), label: { $0.label })
+            .padding(.vertical, 2)
     }
 
     private func rangeText() -> String {

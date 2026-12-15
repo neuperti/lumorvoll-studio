@@ -72,9 +72,7 @@ struct CommentsScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             GlassChips(options: [true, false], selection: modeBinding) { $0 ? "Unanswered" : "All" }
             if store.platformsPresent.count > 1 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    platformChips
-                }
+                platformChips
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
@@ -83,7 +81,7 @@ struct CommentsScreen: View {
 
     private var platformChips: some View {
         GlassEffectContainer(spacing: 6) {
-            HStack(spacing: 6) {
+            FlowLayout(spacing: 6) {
                 platformChip(key: "all")
                 ForEach(store.platformsPresent, id: \.self) { platformChip(key: $0) }
             }

@@ -42,12 +42,10 @@ struct DashAnalystCard: View {
                         Text("Analyst's takeaways").font(.title3.weight(.semibold))
                     }
                     if analyst.count > 1 {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            GlassChips(options: analyst.map { $0.week }, selection: Binding(
-                                get: { a.week }, set: { selected = $0 }
-                            ), label: { dashWeekLabel($0) })
-                            .padding(.vertical, 2)
-                        }
+                        GlassChips(options: analyst.map { $0.week }, selection: Binding(
+                            get: { a.week }, set: { selected = $0 }
+                        ), label: { dashWeekLabel($0) })
+                        .padding(.vertical, 2)
                     }
                     if let t = a.title, !t.isEmpty { Text(t).font(.headline) }
                     if let s = a.summary, !s.isEmpty {

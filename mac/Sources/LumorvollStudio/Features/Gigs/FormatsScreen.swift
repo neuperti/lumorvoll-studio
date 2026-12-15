@@ -157,13 +157,12 @@ struct FormatsScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .pagerPage()
         .safeAreaInset(edge: .top) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                GlassChips(options: FormatsFilter.allCases, selection: filterBinding, symbol: { $0 == .all ? allChipSymbol : nil }) { f in
-                    "\(f.title) \(store.count(f))"
-                }
-                .padding(.horizontal, 10)
+            GlassChips(options: FormatsFilter.allCases, selection: filterBinding, symbol: { $0 == .all ? allChipSymbol : nil }) { f in
+                "\(f.title) \(store.count(f))"
             }
+            .padding(.horizontal, 10)
             .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .swipeFilters(FormatsFilter.allCases, selection: filterBinding)
     }
