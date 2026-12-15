@@ -19,10 +19,17 @@ struct HomeScreen: View {
                     await PostsIndex.shared.refreshIfStale(api: model.api, tick: model.refreshTick)
                 }
         }
-        .background { AmbientBackground() }
+        .background { HomeBackgroundView() }
         .navigationTitle("Home")
         .toolbar {
             if layout.editing {
+                ToolbarItem {
+                    Button { layout.showBackground.toggle() } label: { Label("Background", systemImage: "photo.on.rectangle.angled") }
+                        .help("Choose the Home background")
+                        .popover(isPresented: $layout.showBackground, arrowEdge: .bottom) {
+                            HomeBackgroundPicker().padding(16).frame(width: 330)
+                        }
+                }
                 ToolbarItem {
                     Toggle(isOn: $glass) { Label("Liquid Glass Widgets", systemImage: "drop.halffull") }
                         .toggleStyle(.button)

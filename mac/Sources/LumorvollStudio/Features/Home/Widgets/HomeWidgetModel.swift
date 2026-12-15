@@ -199,6 +199,7 @@ final class HomeLayoutStore {
 
     var items: [HomeWidgetItem] { didSet { save() } }
     var editing = false
+    var showBackground = false
     var showGallery = false
     /// The widget being dragged in edit mode.
     var dragging: UUID?

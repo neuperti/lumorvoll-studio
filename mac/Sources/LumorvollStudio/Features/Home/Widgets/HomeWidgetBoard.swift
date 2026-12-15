@@ -72,6 +72,7 @@ struct HomeWidgetBoard: View {
             Button(layout.editing ? "Done Editing" : "Edit Home") { layout.editing.toggle() }
             Button("Add Widget…") { layout.showGallery = true }
             Toggle("Liquid Glass Widgets", isOn: $glass)
+            Button("Background…") { layout.editing = true; layout.showBackground = true }
         }
     }
 }
@@ -85,7 +86,7 @@ private struct HomeWidgetTile: View {
     @State private var wiggle = false
     /// Per widget, so the board doesn't sway in step (iPadOS style): a slightly different angle and pace.
     @State private var amplitude = Double.random(in: 0.6...0.75)
-    @State private var period = Double.random(in: 0.12...0.145)
+    @State private var period = Double.random(in: 0.28...0.34)   // one half-swing; a full cycle ≈ 0.6 s
 
     var body: some View {
         HomeWidgetView(item: item, size: size, data: data)

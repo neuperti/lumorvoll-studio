@@ -28,6 +28,9 @@ private struct GeneralSettings: View {
                 Text("All widgets on Home use Liquid Glass instead of solid cards.")
                     .font(.callout).foregroundStyle(.secondary)
             }
+            Section("Home background") {
+                HomeBackgroundPicker(showGlass: false)
+            }
         }
         .formStyle(.grouped)
     }
