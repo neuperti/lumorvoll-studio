@@ -83,10 +83,7 @@ private struct HomeWidgetTile: View {
     let data: HomeWidgetData
     @Bindable var layout: HomeLayoutStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var wiggle = false
     /// Per widget, so the board doesn't sway in step (iPadOS style): a slightly different angle and pace.
-    @State private var amplitude = Double.random(in: 0.6...0.75)
-    @State private var period = Double.random(in: 0.28...0.34)   // one half-swing; a full cycle ≈ 0.6 s
 
     var body: some View {
         HomeWidgetView(item: item, size: size, data: data)
@@ -137,13 +134,9 @@ private struct HomeWidgetTile: View {
             // In edit mode a click on a widget itself does nothing (a click beside it ends editing).
             .gesture(TapGesture().onEnded { }, including: layout.editing ? .all : .subviews)
             .opacity(layout.dragging == item.id ? 0.4 : 1)
-            .rotationEffect(.degrees(layout.editing && !reduceMotion ? (wiggle ? amplitude : -amplitude) : 0))
-            .onChange(of: layout.editing, initial: true) { _, on in
-                guard on, !reduceMotion else { withAnimation(.easeOut(duration: 0.15)) { wiggle = false }; return }
-                withAnimation(.easeInOut(duration: period).repeatForever(autoreverses: true).delay(Double.random(in: 0...period))) {
-                    wiggle = true
-                }
-            }
+            // Wiggle from the clock, not from a repeating animation: the same pace with or without glass,
+            // however often the widget is redrawn or the glass setting changes.
+            .modifier(HomeWiggle(active: layout.editing && !reduceMotion, seed: item.id))
             .onDrag {
                 layout.dragging = item.id
                 if !layout.editing { layout.editing = true }
@@ -169,6 +162,31 @@ private struct HomeWidgetTile: View {
         Divider()
         Button(layout.editing ? "Done Editing" : "Edit Home") { layout.editing.toggle() }
         Button("Add Widget…") { layout.showGallery = true }
+    }
+}
+
+/// iPadOS-style jiggle: angle = amplitude · sin(2π·t/period + phase), with amplitude, period and phase
+/// fixed per widget (from its id) so neighbours don't sway in step.
+private struct HomeWiggle: ViewModifier {
+    let active: Bool
+    let seed: UUID
+
+    private var params: (amplitude: Double, period: Double, phase: Double) {
+        let b = seed.uuid
+        let u = { (x: UInt8) in Double(x) / 255 }
+        return (0.6 + 0.15 * u(b.0),          // 0.6–0.75°
+                0.24 + 0.05 * u(b.1),         // full swing 0.24–0.29 s (the pace of 2.45)
+                2 * .pi * u(b.2))
+    }
+
+    func body(content: Content) -> some View {
+        let p = params
+        TimelineView(.animation(minimumInterval: nil, paused: !active)) { ctx in
+            let t = ctx.date.timeIntervalSinceReferenceDate
+            content
+                .rotationEffect(.degrees(active ? p.amplitude * sin(2 * .pi * t / p.period + p.phase) : 0))
+                .transaction { $0.animation = nil }
+        }
     }
 }
 
