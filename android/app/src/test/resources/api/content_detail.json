@@ -1,0 +1,33 @@
+{
+  "id": 12, "title": "Why I stopped using presets", "slug": "why-i-stopped-using-presets", "kind": "short", "notes": null,
+  "created_at": "2026-12-10T09:00:00.000Z", "updated_at": "2026-12-14T11:50:03.411Z",
+  "range": "7d",
+  "posts": [
+    {
+      "id": 301, "content_id": 12, "link_source": "auto",
+      "platform": "instagram", "platform_post_id": "17912345678901234",
+      "url": "https://www.instagram.com/reel/ABC123/", "title": "Why I stopped using presets", "type": "reel",
+      "published_at": "2026-12-13T16:00:00Z", "first_seen_at": "2026-12-13T16:10:04Z", "last_polled_at": "2026-12-14T11:50:20Z",
+      "tier": "hot", "updated_at": "2026-12-14T11:50:20.502Z",
+      "latest": { "ts": "2026-12-14T11:50:00Z", "views": 8210, "reach": 7003, "likes": 412, "comments": 19, "shares": 33, "saves": 51, "reposts": null, "avg_watch_ms": 9120, "skip_rate": 0.31 },
+      "series": [
+        { "ts": "2026-12-14T11:40:00Z", "views": 8100, "reach": 6950, "likes": 405, "comments": 19, "shares": 32, "saves": 50, "reposts": null, "avg_watch_ms": 9100, "skip_rate": 0.31 },
+        { "ts": "2026-12-14T11:50:00Z", "views": 8210, "reach": 7003, "likes": 412, "comments": 19, "shares": 33, "saves": 51, "reposts": null, "avg_watch_ms": 9120, "skip_rate": 0.31 }
+      ]
+    },
+    {
+      "id": 302, "content_id": 12, "link_source": "auto",
+      "platform": "youtube", "platform_post_id": "dQw4w9WgXcQ",
+      "url": "https://www.youtube.com/shorts/dQw4w9WgXcQ", "title": "Why I stopped using presets", "type": "short",
+      "published_at": "2026-12-13T17:00:00Z", "first_seen_at": "2026-12-13T17:10:04Z", "last_polled_at": "2026-12-14T11:50:25Z",
+      "tier": "hot", "updated_at": "2026-12-14T11:50:25.100Z",
+      "latest": { "ts": "2026-12-14T11:50:00Z", "views": 910, "reach": null, "likes": 43, "comments": 4, "shares": null, "saves": null, "reposts": null, "avg_watch_ms": null, "skip_rate": null },
+      "series": [
+        { "ts": "2026-12-14T11:40:00Z", "views": 880, "reach": null, "likes": 41, "comments": 4, "shares": null, "saves": null, "reposts": null, "avg_watch_ms": null, "skip_rate": null },
+        { "ts": "2026-12-14T11:50:00Z", "views": 910, "reach": null, "likes": 43, "comments": 4, "shares": null, "saves": null, "reposts": null, "avg_watch_ms": null, "skip_rate": null }
+      ]
+    }
+  ],
+  "totals": { "by_platform": { "instagram": { "views": 8210, "likes": 412 }, "youtube": { "views": 910, "likes": 43 } }, "all": { "views": 9120, "likes": 455 } },
+  "server_time": "2026-12-14T12:00:00.123Z"
+}

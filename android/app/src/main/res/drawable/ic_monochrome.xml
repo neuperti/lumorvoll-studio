@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lumorvoll Studio launcher icon "lu in the spotlight", A3 Soft light (15 Dec 2026) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.22" android:pathData="M48,14H60L74,74H34Z"/>
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.6" android:pathData="M34,74a20,4.6 0,1 0,40 0a20,4.6 0,1 0,-40 0Z"/>
+    <group android:translateX="27.76" android:translateY="38.14" android:scaleX="0.82" android:scaleY="0.82">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M14.97 42.94V10.5H21.92V42.94ZM34.62 43.5Q31.7 43.5 29.71 42.25Q27.71 41 26.67 38.56Q25.63 36.13 25.63 32.7V19.96H32.53V32.05Q32.53 34.74 33.6 36.2Q34.67 37.66 37.03 37.66Q38.56 37.66 39.69 36.94Q40.83 36.22 41.46 34.93Q42.08 33.63 42.08 31.82V19.96H49.03V42.94H43.15L42.59 39.28H42.41Q41.34 41.23 39.44 42.36Q37.54 43.5 34.62 43.5Z"/>
+    </group>
+</vector>

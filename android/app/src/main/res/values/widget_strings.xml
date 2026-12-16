@@ -1,0 +1,26 @@
+<resources>
+    <string name="widget_today_posts_label">Upcoming · Today\'s posts</string>
+    <string name="widget_today_posts_desc">Posts planned for today with their state and the next one.</string>
+    <string name="widget_next_post_label">Upcoming · Next post</string>
+    <string name="widget_next_post_desc">Countdown to the next planned post.</string>
+    <string name="widget_comments_label">Comments · Unanswered</string>
+    <string name="widget_comments_desc">How many comments wait for an answer, and the newest ones.</string>
+    <string name="widget_gigs_label">Gigs · Next gigs</string>
+    <string name="widget_gigs_desc">Your next gigs with a countdown.</string>
+    <string name="widget_apply_next_label">Formats · Apply next</string>
+    <string name="widget_apply_next_desc">The call for applications to look at next.</string>
+    <string name="widget_deadlines_label">Formats · Deadlines</string>
+    <string name="widget_deadlines_desc">Application deadlines in the next 14 days.</string>
+    <string name="widget_stats_label">Overview · This week</string>
+    <string name="widget_stats_desc">Views, followers and interactions this week, with a weekly chart.</string>
+    <string name="widget_live_followers_label">Overview · Live followers</string>
+    <string name="widget_live_followers_desc">Followers per platform and how they changed this week.</string>
+    <string name="widget_top_content_label">Content · Top content</string>
+    <string name="widget_top_content_desc">The best content of the last 7 days.</string>
+    <string name="widget_watch_time_label">Overview · Watch time</string>
+    <string name="widget_watch_time_desc">Watch hours this week compared with last week.</string>
+    <string name="widget_pinned_ideas_label">Ideas · Pinned</string>
+    <string name="widget_pinned_ideas_desc">Your shortlist: the ideas you will make next.</string>
+    <string name="widget_ideas_board_label">Ideas · Board</string>
+    <string name="widget_ideas_board_desc">How many ideas sit in Inbox, Pinned, Backlog and Archive.</string>
+</resources>

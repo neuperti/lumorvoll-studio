@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_preview_bg" android:orientation="vertical" android:padding="14dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+        <FrameLayout android:layout_width="28dp" android:layout_height="28dp" android:background="@drawable/widget_preview_icon_bg">
+            <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_gravity="center" android:src="@drawable/ic_w_insights" android:tint="#1F9D94" />
+        </FrameLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="This week" android:textSize="13sp" android:textStyle="bold" android:textColor="#E6000000" android:maxLines="1" />
+    </LinearLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Views 48.2K  +3.1K" android:textSize="14sp" android:textStyle="bold" android:textColor="#E6000000" android:maxLines="1" android:layout_marginTop="6dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Followers 12.4K  +120" android:textSize="12sp" android:textStyle="normal" android:textColor="#99000000" android:maxLines="1" android:layout_marginTop="2dp" />
+</LinearLayout>

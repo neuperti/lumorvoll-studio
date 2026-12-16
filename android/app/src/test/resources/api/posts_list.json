@@ -1,0 +1,9 @@
+{ "items": [ {
+  "id": 301, "content_id": 12, "link_source": "auto",
+  "platform": "instagram", "platform_post_id": "17912345678901234",
+  "url": "https://www.instagram.com/reel/ABC123/", "title": "Why I stopped using presets", "type": "reel",
+  "published_at": "2026-12-13T16:00:00Z", "first_seen_at": "2026-12-13T16:10:04Z", "last_polled_at": "2026-12-14T11:50:20Z",
+  "tier": "hot", "updated_at": "2026-12-14T11:50:20.502Z",
+  "latest": { "ts": "2026-12-14T11:50:00Z", "views": 8210, "reach": 7003, "likes": 412, "comments": 19, "shares": 33, "saves": 51, "reposts": null, "avg_watch_ms": 9120, "skip_rate": 0.31 },
+  "gain_24h": 1830 } ],
+  "next_cursor": null, "server_time": "2026-12-14T12:00:00.123Z" }

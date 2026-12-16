@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <queries>
+        <intent><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="https" /></intent>
+        <intent><action android:name="android.support.customtabs.action.CustomTabsService" /></intent>
+        <package android:name="com.google.android.youtube" />
+    </queries>
+    <application
+        android:name=".StudioApplication"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.StudioStats">
+        <activity
+            android:name=".MainActivity"
+            android:launchMode="singleTop"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="lumorvoll-studio" />
+            </intent-filter>
+        </activity>
+        <receiver android:name=".widget.TodayPostsReceiver" android:exported="true" android:label="@string/widget_today_posts_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today_posts_info" />
+        </receiver>
+        <receiver android:name=".widget.NextPostReceiver" android:exported="true" android:label="@string/widget_next_post_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_next_post_info" />
+        </receiver>
+        <receiver android:name=".widget.CommentsReceiver" android:exported="true" android:label="@string/widget_comments_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_comments_info" />
+        </receiver>
+        <receiver android:name=".widget.GigsReceiver" android:exported="true" android:label="@string/widget_gigs_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_gigs_info" />
+        </receiver>
+        <receiver android:name=".widget.ApplyNextReceiver" android:exported="true" android:label="@string/widget_apply_next_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_apply_next_info" />
+        </receiver>
+        <receiver android:name=".widget.DeadlinesReceiver" android:exported="true" android:label="@string/widget_deadlines_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_deadlines_info" />
+        </receiver>
+        <receiver android:name=".widget.StatsReceiver" android:exported="true" android:label="@string/widget_stats_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_stats_info" />
+        </receiver>
+        <receiver android:name=".widget.LiveFollowersReceiver" android:exported="true" android:label="@string/widget_live_followers_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_live_followers_info" />
+        </receiver>
+        <receiver android:name=".widget.TopContentReceiver" android:exported="true" android:label="@string/widget_top_content_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_top_content_info" />
+        </receiver>
+        <receiver android:name=".widget.WatchTimeReceiver" android:exported="true" android:label="@string/widget_watch_time_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_watch_time_info" />
+        </receiver>
+        <receiver android:name=".widget.PinnedIdeasReceiver" android:exported="true" android:label="@string/widget_pinned_ideas_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pinned_ideas_info" />
+        </receiver>
+        <receiver android:name=".widget.IdeasBoardReceiver" android:exported="true" android:label="@string/widget_ideas_board_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ideas_board_info" />
+        </receiver>
+    </application>
+</manifest>

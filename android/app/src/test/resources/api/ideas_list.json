@@ -1,0 +1,10 @@
+{ "items": [
+  { "id": 4, "title": "Lightroom vs. Capture One speed test", "body": "Compare export times on the same 200 raw files.",
+    "status": "inbox", "tags": ["video", "comparison"], "niche": "photography", "source": "claude", "source_url": null,
+    "score": 7.5, "extra": {}, "created_at": "2026-12-14T08:00:00.000Z", "updated_at": "2026-12-14T08:00:00.000Z",
+    "deleted_at": null, "updated_by": "app" },
+  { "id": 3, "title": "Old idea that was deleted", "body": null,
+    "status": "dropped", "tags": [], "niche": null, "source": null, "source_url": null,
+    "score": null, "extra": {}, "created_at": "2026-12-13T08:00:00.000Z", "updated_at": "2026-12-14T09:00:00.000Z",
+    "deleted_at": "2026-12-14T09:00:00.000Z", "updated_by": "app" }
+], "next_cursor": null, "server_time": "2026-12-14T12:00:00.123Z" }

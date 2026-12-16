@@ -1,0 +1,15 @@
+{
+  "platforms": [
+    {
+      "platform": "instagram",
+      "ts": "2026-12-14T11:50:00Z",
+      "followers": 1520, "following": 310, "posts_count": 148, "total_views": null,
+      "change_24h": { "followers": 4, "following": 0, "posts_count": 1, "total_views": null },
+      "change_7d": null
+    }
+  ],
+  "unanswered_comments": 7,
+  "outbox_pending": 2,
+  "last_cron": { "started_at": "2026-12-14T11:50:02Z", "finished_at": "2026-12-14T11:50:41Z", "ok": true },
+  "server_time": "2026-12-14T12:00:00.123Z"
+}

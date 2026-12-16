@@ -1,0 +1,10 @@
+{
+  "id": 55, "comment_id": 9001, "text": "Thanks!", "status": "queued", "route": "server",
+  "created_at": "2026-12-14T12:00:00.123Z", "updated_at": "2026-12-14T12:00:00.123Z",
+  "attempts": 0, "last_error": null, "sent_platform_comment_id": null, "sent_at": null,
+  "comment": {
+    "platform": "instagram", "platform_comment_id": "18001234567890123", "parent_platform_comment_id": null,
+    "text": "Great tip, which preset did you use before?", "author_handle": "anna.photo",
+    "post_platform_id": "17912345678901234", "post_url": "https://www.instagram.com/reel/ABC123/"
+  }
+}
