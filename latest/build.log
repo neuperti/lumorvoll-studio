@@ -18,7 +18,7 @@ Building for production...
 [#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
 [9/11] Write Objects.LinkFileList
 [10/11] Linking LumorvollStudio
-Build complete! (127.02s)
+Build complete! (125.81s)
 ==> actool (Liquid Glass icon + assets)
 /* com.apple.actool.compilation-results */
 /Users/runner/work/lumorvoll-studio/lumorvoll-studio/mac/build/Lumorvoll Studio.app/Contents/Resources/AppIcon.icns
